@@ -1,0 +1,60 @@
+@{
+    ViewBag.Title = "Administrator sign-in";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var entraReady = ViewData["EntraReady"] as bool? == true;
+}
+
+<div class="auth-split-wrapper">
+    <div class="row g-0 align-items-stretch min-vh-auth">
+        <div class="col-lg-7 d-none d-lg-flex flex-column align-items-center justify-content-between lottie-panel p-4 p-xl-5">
+            <div class="w-100 flex-grow-1 d-flex align-items-center justify-content-center">
+                <div class="text-center px-4">
+                    <span class="verify-step-pill mb-3">Administrators</span>
+                    <h2 class="fw-bold text-dark">Microsoft 365</h2>
+                    <p class="text-muted mb-0">Portal administrators sign in with their NHLS Microsoft 365 account. Staff use employee verification.</p>
+                </div>
+            </div>
+            <div class="w-100 d-flex justify-content-center pb-3">
+                <img src="~/App_Image/ENhls.png" asp-append-version="true" alt="NHLS Logo" class="img-fluid" style="max-height: 115px; width: auto;" />
+            </div>
+        </div>
+
+        <div class="col-lg-5 d-flex align-items-center justify-content-center p-3 p-sm-4 bg-auth-right">
+            <div class="verify-card w-100">
+                <div class="verify-card-accent"></div>
+                <div class="p-4">
+                    <div class="text-center mb-4">
+                        <div class="verify-avatar mx-auto mb-3">
+                            <i class="bi bi-person-gear"></i>
+                        </div>
+                        <h4 class="fw-bold text-dark mb-1">Administrator sign-in</h4>
+                        <p class="text-muted small mb-0">Use your Microsoft 365 work account. This portal does not keep an administrator password.</p>
+                    </div>
+
+                    @if (entraReady)
+                    {
+                        <form method="post" action="/Account/AdminLoginConfirmed">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-nhls w-100 py-2 fw-semibold">
+                                <i class="bi bi-microsoft me-1"></i> Sign in with Microsoft 365
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning small mb-0" role="alert">
+                            Microsoft 365 sign-in is not configured yet. Add TenantId, ClientId, and ClientSecret under AzureAd in secrets.json. Staff can still verify with employee number, date of birth, and surname.
+                        </div>
+                    }
+
+                    <div class="mt-3 pt-3 border-top text-center">
+                        <a href="/Account" class="admin-login-link">
+                            <i class="bi bi-arrow-left me-1"></i>
+                            <span>Employee verification</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,4 +1,24 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewBag.Title = "Home";
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
+<div class="soft-card p-4">
+    @if (signedIn)
+    {
+        <span class="verify-step-pill">Signed in</span>
+        <h1 class="h4 fw-bold mt-2 mb-2">Welcome, @User.Identity?.Name</h1>
+        <p class="text-muted mb-3">Your portal user record is kept here. Passwords are not stored.</p>
+        @if (User.IsInRole("SystemAdministrator") || User.IsInRole("AarAdministrator"))
+        {
+            <a class="btn btn-nhls" href="/Account/Users">Portal users</a>
+        }
+    }
+    else
+    {
+        <span class="verify-step-pill">Publication fee funding</span>
+        <h1 class="h4 fw-bold mt-2 mb-2">Sign in to continue</h1>
+        <p class="text-muted mb-3">Staff verify with their employee number. Administrators use Microsoft 365.</p>
+        <a class="btn btn-nhls" href="/Account">Verify employee</a>
+    }
+</div>
