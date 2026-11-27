@@ -38,9 +38,22 @@
                 </a>
 
                 <div class="ms-auto d-flex align-items-center gap-2">
-                    <span class="portal-pill d-none d-md-inline-flex align-items-center gap-1">
-                        <i class="bi bi-journal-richtext"></i> Academic Publishing
-                    </span>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="portal-pill d-none d-md-inline-flex align-items-center gap-1">
+                            <i class="bi bi-person-check"></i> @User.Identity.Name
+                        </span>
+                        <form method="post" action="/Account/Logout" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-light">Sign out</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="portal-pill d-none d-md-inline-flex align-items-center gap-1">
+                            <i class="bi bi-journal-richtext"></i> Academic Publishing
+                        </span>
+                    }
                 </div>
             </div>
         </nav>
