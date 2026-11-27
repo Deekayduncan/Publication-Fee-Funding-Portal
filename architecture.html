@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Architecture · Publication Fee Funding Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="Web/wwwroot/App.css/Superstyle.css" rel="stylesheet" />
+    <style>
+        .arch-kicker {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--nhls-green);
+            background: var(--nhls-green-light);
+            border-radius: 999px;
+            padding: 0.22rem 0.65rem;
+        }
+
+        .arch-flow {
+            display: grid;
+            gap: 0.75rem;
+        }
+
+        .arch-node {
+            background: #fff;
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            box-shadow: var(--shadow-soft);
+            padding: 0.9rem 1rem;
+        }
+
+        .arch-node h3 {
+            font-size: 0.95rem;
+            margin: 0 0 0.2rem;
+        }
+
+        .arch-node p {
+            margin: 0;
+            color: var(--text-muted);
+            font-size: 0.84rem;
+        }
+
+        .arch-arrow {
+            text-align: center;
+            color: var(--nhls-green);
+            line-height: 1;
+        }
+
+        .arch-split {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 0.75rem;
+            align-items: stretch;
+        }
+
+        .arch-join {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .layer-web { border-top: 4px solid var(--nhls-green); }
+        .layer-service { border-top: 4px solid #0f766e; }
+        .layer-data { border-top: 4px solid #0369a1; }
+        .layer-sql { border-top: 4px solid #334155; }
+        .layer-outside { border-top: 4px solid #b45309; }
+
+        .step-no {
+            width: 1.7rem;
+            height: 1.7rem;
+            border-radius: 999px;
+            background: var(--nhls-green);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 767px) {
+            .arch-split {
+                grid-template-columns: 1fr;
+            }
+
+            .arch-join {
+                transform: rotate(90deg);
+            }
+        }
+    </style>
+</head>
+<body class="d-flex flex-column min-vh-100 app-shell">
+
+    <header class="sticky-top app-header">
+        <nav class="navbar navbar-expand-lg bg-darkGreen text-white py-2 px-2 px-md-3">
+            <div class="container-fluid px-1">
+                <a class="navbar-brand d-flex align-items-center gap-3 text-white text-decoration-none m-0" href="architecture.html">
+                    <img src="Web/wwwroot/App_Image/NHLS%20White.png" alt="NHLS Logo" class="brand-logo" />
+                    <span class="brand-divider d-none d-sm-inline-block"></span>
+                    <div class="d-none d-sm-flex flex-column lh-sm">
+                        <span class="fw-semibold fs-6">Publication Fee Funding Portal</span>
+                        <span class="brand-subtitle">Research &amp; Academic Support</span>
+                    </div>
+                </a>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    <span class="portal-pill d-none d-md-inline-flex align-items-center gap-1">
+                        <i class="bi bi-diagram-3"></i> Architecture
+                    </span>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container-fluid flex-grow-1 py-2 px-2 px-md-3">
+        <main class="main-surface">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+                <div>
+                    <span class="arch-kicker mb-2">How the portal is built</span>
+                    <h1 class="h3 fw-bold mt-2 mb-2">System architecture</h1>
+                    <p class="text-muted mb-0" style="max-width: 46rem;">
+                        NHLS researchers apply for article processing charge funding in the browser.
+                        Pages stay in the website. Rules stay in Service. SQL Server is reached only through Data.
+                    </p>
+                </div>
+                <span class="verify-step-pill">QA database · PublicationFeeFundingPortalQA</span>
+            </div>
+
+            <section class="mb-4">
+                <h2 class="h5 fw-semibold mb-3">How the pieces connect</h2>
+                <div class="arch-flow">
+                    <div class="arch-split">
+                        <article class="arch-node layer-web">
+                            <h3><i class="bi bi-window text-success me-1"></i> Web</h3>
+                            <p>ASP.NET Core MVC. Controllers, Razor views, and the employee verification page. It calls Service and never opens a database connection itself.</p>
+                        </article>
+                        <div class="arch-join">and</div>
+                        <article class="arch-node layer-web">
+                            <h3><i class="bi bi-alarm text-success me-1"></i> Worker</h3>
+                            <p>The console project. Every 15 minutes it asks Service to run reminders and escalations. It uses the same rules as the website.</p>
+                        </article>
+                    </div>
+                    <div class="arch-arrow"><i class="bi bi-arrow-down fs-4"></i></div>
+                    <article class="arch-node layer-service">
+                        <h3><i class="bi bi-gear text-success me-1"></i> Service</h3>
+                        <p>The only door into the system. <code>AddPortal</code> registers the case service, the reminder runner, and the database. Funding rules, duplicate checks, and “no one approves their own case” live here.</p>
+                    </article>
+                    <div class="arch-arrow"><i class="bi bi-arrow-down fs-4"></i></div>
+                    <article class="arch-node layer-data">
+                        <h3><i class="bi bi-hdd-stack text-success me-1"></i> Data</h3>
+                        <p>Entity Framework Core and <code>ApcDbContext</code>. It reads the connection string named <code>PublicationFeeFundingPortal</code> and maps tables in the <code>apc</code> schema.</p>
+                    </article>
+                    <div class="arch-arrow"><i class="bi bi-arrow-down fs-4"></i></div>
+                    <article class="arch-node layer-sql">
+                        <h3><i class="bi bi-database text-success me-1"></i> SQL Server</h3>
+                        <p>QA catalog <strong>PublicationFeeFundingPortalQA</strong> on 172.20.3.199. The script <code>Database/001_apc_portal_schema.sql</code> creates that database and the tables. Production will use <strong>PublicationFeeFundingPortal</strong> from its own secrets file.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="row g-3 mb-4">
+                <div class="col-lg-6">
+                    <article class="soft-card h-100 p-3">
+                        <h2 class="h5 fw-semibold mb-3">What happens when someone uses the site</h2>
+                        <ol class="list-unstyled d-flex flex-column gap-3 mb-0">
+                            <li class="d-flex gap-2">
+                                <span class="step-no">1</span>
+                                <span>The browser opens a Razor page, such as employee verification or the application form.</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <span class="step-no">2</span>
+                                <span>The MVC controller accepts the post and calls a Service method. Views do not contain funding rules.</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <span class="step-no">3</span>
+                                <span>Service checks the rule, then asks Data to read or save the case.</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <span class="step-no">4</span>
+                                <span>Data talks to SQL Server. The case number, status, documents, decision, and audit row stay in the <code>apc</code> schema.</span>
+                            </li>
+                        </ol>
+                    </article>
+                </div>
+                <div class="col-lg-6">
+                    <article class="soft-card h-100 p-3">
+                        <h2 class="h5 fw-semibold mb-3">Sign-in is verification, not registration</h2>
+                        <p class="mb-2">People do not create an account in this portal. The verification page collects employee number, date of birth, and surname, then Service will ask the existing NHLS API.</p>
+                        <p class="mb-2"><code>IEmployeeVerificationClient</code> is the seam for that call. <code>UserVerification:BaseUrl</code> in <code>secrets.json</code> is still empty, so the HTTP call is not connected yet.</p>
+                        <p class="mb-0 text-muted small">After a person is verified, the portal stores their staff profile and roles. It does not store a local password.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 fw-semibold mb-3">What each project owns</h2>
+                <div class="table-responsive soft-card">
+                    <table class="table table-modern mb-0">
+                        <thead>
+                            <tr>
+                                <th>Project</th>
+                                <th>Kind</th>
+                                <th>Talks to</th>
+                                <th>Owns</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Web</td>
+                                <td>Website</td>
+                                <td>Service</td>
+                                <td>Pages, form validation messages, session</td>
+                            </tr>
+                            <tr>
+                                <td>Publication Fee Funding Portal</td>
+                                <td>Worker</td>
+                                <td>Service</td>
+                                <td>Reminder loop and hosted background work</td>
+                            </tr>
+                            <tr>
+                                <td>Service</td>
+                                <td>Class library</td>
+                                <td>Data</td>
+                                <td>Use cases, caps, duplicates, approvals, verification contract</td>
+                            </tr>
+                            <tr>
+                                <td>Data</td>
+                                <td>Class library</td>
+                                <td>SQL Server</td>
+                                <td>DbContext, connection string, table mapping</td>
+                            </tr>
+                            <tr>
+                                <td>Database</td>
+                                <td>SQL script</td>
+                                <td>SQL Server</td>
+                                <td>Tables, keys, seed roles, statuses, and the Paid-status rule</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="row g-3 mb-2">
+                <div class="col-lg-7">
+                    <article class="soft-card h-100 p-3">
+                        <h2 class="h5 fw-semibold mb-3">A funding case</h2>
+                        <p>One row in <code>apc.Application</code> is one case. The case number, such as <code>APC-2026-00042</code>, is issued at submission and does not change.</p>
+                        <p class="mb-2">The form is stored in versioned sections so Academic Affairs and Research can send selected parts back for correction and keep the previous values:</p>
+                        <p class="mb-0">profile, article, authors, journal, fee, co-funding, declarations, and files. Around the case sit screening, endorsement, review, decision, finance, payment, letters, notifications, and the audit trail.</p>
+                    </article>
+                </div>
+                <div class="col-lg-5">
+                    <article class="soft-card h-100 p-3 layer-outside">
+                        <h2 class="h5 fw-semibold mb-3">Secrets and environments</h2>
+                        <p>Both programs load <code>secrets.json</code> from the repository root before they start. That file is gitignored.</p>
+                        <ul class="mb-0">
+                            <li>QA database: <strong>PublicationFeeFundingPortalQA</strong></li>
+                            <li>Production database, later: <strong>PublicationFeeFundingPortal</strong></li>
+                            <li>The code keeps one connection-string name. Only the catalog in the secrets file changes.</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="mt-auto app-footer text-white py-2 px-2 px-md-3">
+        <div class="container-fluid px-1 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small">
+            <div>&copy; 2026 <strong>Publication Fee Funding Portal</strong> &middot; Architecture notes</div>
+            <div>Web and the worker call Service. Service is the only project that opens the database.</div>
+        </div>
+    </footer>
+</body>
+</html>

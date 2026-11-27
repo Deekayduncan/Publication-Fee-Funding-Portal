@@ -1,7 +1,14 @@
+using Service;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+builder.Configuration.AddJsonFile(
+    Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "secrets.json")),
+    optional: false,
+    reloadOnChange: true);
+
 builder.Services.AddControllersWithViews();
+builder.Services.AddPortal(builder.Configuration);
 
 var app = builder.Build();
 
