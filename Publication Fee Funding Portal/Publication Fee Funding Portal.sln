@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37906.3 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Publication Fee Funding Portal", "Publication Fee Funding Portal.csproj", "{C9DDE36E-E3D1-48B0-BF32-F16890967A36}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Web", "..\Web\Web.csproj", "{378F15A6-0254-4A68-A57C-6BA23D6E3CFD}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C9DDE36E-E3D1-48B0-BF32-F16890967A36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9DDE36E-E3D1-48B0-BF32-F16890967A36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9DDE36E-E3D1-48B0-BF32-F16890967A36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9DDE36E-E3D1-48B0-BF32-F16890967A36}.Release|Any CPU.Build.0 = Release|Any CPU
+		{378F15A6-0254-4A68-A57C-6BA23D6E3CFD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{378F15A6-0254-4A68-A57C-6BA23D6E3CFD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{378F15A6-0254-4A68-A57C-6BA23D6E3CFD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{378F15A6-0254-4A68-A57C-6BA23D6E3CFD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6317CA08-1EA3-4EC0-A6C8-EE8713F9A02D}
+	EndGlobalSection
+EndGlobal

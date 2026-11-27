@@ -1,0 +1,109 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rtifacts/
+[Ww]in32/
+[Ww]in64/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.sln.ide
+
+# Generated files and caches
+Generated Files/
+*.cache
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.VC.VC.opendb
+
+# .NET / NuGet
+.nuget/
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+
+# ASP.NET Core local frontend assets
+wwwroot/lib/
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Keep appsettings templates in source control.
+# If appsettings.Development.json contains secrets, ignore it explicitly:
+# appsettings.Development.json
+
+# Test results and coverage
+TestResults*/
+BuildLog.*
+*.coverage
+*.coveragexml
+coverage/
+coverage.*
+
+# Publish / deployment output
+publish/
+Publish/
+*.publishsettings
+*.azurePubxml
+*.pubxml
+*.publish.xml
+*.zip
+
+# Logs and temporary files
+*.log
+logs/
+Logs/
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*.swp
+*.swo
+~$*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.iml
+
+# IIS / local development
+iisexpress/
+*.pidb
+*.svclog
+
+# Node tooling (if used)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+docker-compose.override.yml
+
+# Local databases (remove these patterns if you want to version database files)
+*.db
+*.sqlite
+*.sqlite3
+
+/Web/obj/*
