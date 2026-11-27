@@ -61,17 +61,30 @@ GO
 CREATE TABLE apc.AppUser
 (
     UserId              int             NOT NULL IDENTITY(1, 1),
-    EmployeeNumber      nvarchar(30)    NOT NULL,
+    /* Present for staff verified through POST /api/Auth/verify. Empty for an admin who has only signed in with Microsoft 365. */
+    EmployeeNumber      nvarchar(30)    NULL,
     FullName            nvarchar(200)   NOT NULL,
-    Email               nvarchar(256)   NOT NULL,
-    /* Subject from NHLS single sign-on. The portal does not store passwords. */
+    Email               nvarchar(256)   NULL,
+    /* NICD user id, or the Microsoft Entra object id for an administrator. The portal does not store passwords. */
     ExternalSubjectId   nvarchar(200)   NULL,
+    /* Verify = NICD employee check. Entra = Microsoft 365 administrator sign-in. */
+    AuthProvider        nvarchar(20)    NOT NULL CONSTRAINT DF_AppUser_AuthProvider DEFAULT (N'Verify'),
     IsActive            bit             NOT NULL CONSTRAINT DF_AppUser_IsActive DEFAULT (1),
     CreatedAt           datetime2(0)    NOT NULL CONSTRAINT DF_AppUser_CreatedAt DEFAULT (SYSUTCDATETIME()),
     LastLoginAt         datetime2(0)    NULL,
     CONSTRAINT PK_AppUser PRIMARY KEY CLUSTERED (UserId),
-    CONSTRAINT UQ_AppUser_EmployeeNumber UNIQUE (EmployeeNumber)
+    CONSTRAINT CK_AppUser_AuthProvider CHECK (AuthProvider IN (N'Verify', N'Entra'))
 );
+GO
+
+CREATE UNIQUE INDEX UQ_AppUser_EmployeeNumber
+    ON apc.AppUser (EmployeeNumber)
+    WHERE EmployeeNumber IS NOT NULL;
+GO
+
+CREATE UNIQUE INDEX UQ_AppUser_ExternalSubject
+    ON apc.AppUser (AuthProvider, ExternalSubjectId)
+    WHERE ExternalSubjectId IS NOT NULL;
 GO
 
 CREATE INDEX IX_AppUser_Email ON apc.AppUser (Email);
