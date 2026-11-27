@@ -1,6 +1,8 @@
-﻿@{
+﻿@model Web.Models.VerifyEmployeeForm
+@{
     ViewBag.Title = "Employee Verification";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var verifyError = ViewData["VerifyError"] as string;
 }
 
 <div class="auth-split-wrapper">
@@ -39,9 +41,9 @@
                         </p>
                     </div>
 
-                    <div id="dvVerifyAlert" class="alert alert-danger d-none py-2 px-3 small rounded-3 mb-3" role="alert">
+                    <div id="dvVerifyAlert" class="alert alert-danger @(string.IsNullOrEmpty(verifyError) ? "d-none" : "") py-2 px-3 small rounded-3 mb-3" role="alert">
                         <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                        <span id="spVerifyAlertMsg"></span>
+                        <span id="spVerifyAlertMsg">@verifyError</span>
                     </div>
 
                     <form id="frmEmployeeVerify" method="post" action="/Account/VerifyEmployee" novalidate>
@@ -58,6 +60,7 @@
                                 <input type="text"
                                        id="txtEmployeeNumber"
                                        name="EmployeeNumber"
+                                       value="@Model?.EmployeeNumber"
                                        class="form-control"
                                        placeholder="Enter employee number"
                                        required
@@ -76,6 +79,7 @@
                                 <input type="date"
                                        id="txtDateOfBirth"
                                        name="DateOfBirth"
+                                       value="@(Model?.DateOfBirth?.ToString("yyyy-MM-dd"))"
                                        class="form-control"
                                        max="@DateTime.Now.ToString("yyyy-MM-dd")"
                                        required />
@@ -93,6 +97,7 @@
                                 <input type="text"
                                        id="txtSurname"
                                        name="Surname"
+                                       value="@Model?.Surname"
                                        class="form-control"
                                        placeholder="Enter surname"
                                        required
