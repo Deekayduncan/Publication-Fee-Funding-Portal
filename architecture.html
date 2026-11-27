@@ -195,9 +195,8 @@
                 <div class="col-lg-6">
                     <article class="soft-card h-100 p-3">
                         <h2 class="h5 fw-semibold mb-3">Sign-in is verification, not registration</h2>
-                        <p class="mb-2">People do not create an account in this portal. The verification page collects employee number, date of birth, and surname, then Service will ask the existing NHLS API.</p>
-                        <p class="mb-2"><code>IEmployeeVerificationClient</code> is the seam for that call. <code>UserVerification:BaseUrl</code> in <code>secrets.json</code> is still empty, so the HTTP call is not connected yet.</p>
-                        <p class="mb-0 text-muted small">After a person is verified, the portal stores their staff profile and roles. It does not store a local password.</p>
+                        <p class="mb-2">Staff do not register. The verification page posts employee number, date of birth, and surname to <code>POST /api/Auth/verify</code> on the NICD API. A successful check creates or updates a row in <code>apc.AppUser</code>.</p>
+                        <p class="mb-0 text-muted small">Administrators sign in with Microsoft 365. That path stays closed until TenantId, ClientId, and ClientSecret are set under AzureAd in secrets.json. The portal does not store passwords.</p>
                     </article>
                 </div>
             </section>
