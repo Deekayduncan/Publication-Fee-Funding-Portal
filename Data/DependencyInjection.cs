@@ -1,4 +1,5 @@
 using Data.Persistence;
+using Data.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<ApcDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddScoped<IPortalUserRepository, PortalUserRepository>();
         return services;
     }
 }
