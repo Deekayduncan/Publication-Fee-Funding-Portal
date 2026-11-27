@@ -170,8 +170,9 @@ html, body {
 }
 
 /* Left Showcase Panel */
+/* Left Lottie Panel matching the right panel's soft gray background */
 .lottie-panel {
-    background-color: #ffffff;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
     border-right: 1px solid var(--border-subtle);
 }
 .showcase-badge {

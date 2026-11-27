@@ -6,10 +6,19 @@
 <div class="auth-split-wrapper">
     <div class="row g-0 align-items-stretch min-vh-auth">
 
-        <!-- LEFT PANEL: Clean Lottie Container (No Green Background) -->
-        <div class="col-lg-7 d-none d-lg-flex flex-column align-items-center justify-content-center lottie-panel p-4 p-xl-5">
-            <div id="lottieAuthContainer" class="w-100 d-flex align-items-center justify-content-center" style="max-width: 520px; min-height: 360px;">
+        <!-- LEFT PANEL: Lottie Animation Area + Positioned Logo -->
+        <div class="col-lg-7 d-none d-lg-flex flex-column align-items-center justify-content-between lottie-panel p-4 p-xl-5">
+            <div id="lottieAuthContainer" class="w-100 flex-grow-1 d-flex align-items-center justify-content-center" style="max-width: 560px; min-height: 260px;">
                 <!-- Drop your Lottie player / animation here -->
+            </div>
+
+            <!-- Logo Positioned Where Indicated -->
+            <div class="w-100 d-flex justify-content-center pb-3" style="padding-left: 10%;">
+                <img src="~/App_Image/ENhls.png"
+                     asp-append-version="true"
+                     alt="NHLS Logo"
+                     class="img-fluid"
+                     style="max-height: 115px; width: auto;" />
             </div>
         </div>
 
