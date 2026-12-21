@@ -46,3 +46,52 @@ button.accept-policy {
   white-space: nowrap;
   line-height: 60px;
 }
+.portal-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border: 1px solid transparent;
+    transition: all 0.18s ease-in-out;
+}
+
+    .portal-nav-link:hover {
+        color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .portal-nav-link.active {
+        color: #0b3b24;
+        background-color: #ffffff;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+.inbox-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background-color: #dc3545;
+    color: #ffffff;
+}
+
+    .inbox-count-badge.zero-count {
+        background-color: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+    }
+
+.portal-nav-link.active .inbox-count-badge.zero-count {
+    background-color: #e9ecef;
+    color: #495057;
+}

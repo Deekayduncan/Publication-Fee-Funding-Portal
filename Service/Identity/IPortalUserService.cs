@@ -14,6 +14,10 @@ public interface IPortalUserService
         string? email,
         CancellationToken cancellationToken);
 
+    Task<PortalUserViewModel?> GetUserViewAsync(
+        string employeeNumber,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PortalUserSummary>> ListUsersAsync(CancellationToken cancellationToken);
 }
 
@@ -47,6 +51,30 @@ public sealed class PortalSignInResult
     public string? Email { get; init; }
 
     public string? EmployeeNumber { get; init; }
+
+    public string? Address { get; init; }
+
+    public string? Department { get; init; }
+
+    public string? Occupation { get; init; }
+
+    public string? ManagerFullName { get; init; }
+
+    public string? ManagerEmail { get; init; }
+
+    public string? ManagerHrNumber { get; init; }
+
+    public int? ManagerOccupationRid { get; init; }
+
+    public int? ManagerDepartmentRid { get; init; }
+
+    public string? ManagerJobTitle { get; init; }
+
+    public int? ManagerEmployeeRid { get; init; }
+
+    public string? RawSessionJson { get; init; }
+
+    public IReadOnlyList<VerifiedReportingHierarchyItem> ReportingHierarchy { get; init; } = [];
 
     public string AuthProvider { get; init; } = "";
 

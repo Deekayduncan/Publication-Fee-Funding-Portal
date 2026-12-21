@@ -1,0 +1,305 @@
+﻿@model Service.Messaging.InboxPageViewModel
+@using Service.Workflow
+@{
+    ViewData["Title"] = "Inbox / Case Messages";
+    var dossier = Model.SelectedDossier;
+}
+
+<link href="~/app.css/superstyle.css" rel="stylesheet" />
+
+<div class="container-fluid py-2">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold">
+                <i class="bi bi-inboxes-fill text-success me-2"></i>Case Inbox &amp; Workflow Queue
+            </h5>
+            <small class="text-muted">Active Role: <span class="badge text-bg-dark">@Model.CurrentRoleCode</span></small>
+        </div>
+        <span class="badge rounded-pill text-bg-danger px-3 py-2">@Model.UnreadCount Unread Message(s)</span>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string ok)
+    {
+        <div class="alert alert-success py-2 small">@ok</div>
+    }
+    @if (TempData["ErrorMessage"] is string err)
+    {
+        <div class="alert alert-danger py-2 small">@err</div>
+    }
+
+    <div class="row g-0 inbox-grid">
+        <!-- PANE 1: THREAD LIST -->
+        <div class="col-12 col-lg-3 thread-col">
+            <div class="p-2 border-bottom bg-white sticky-top">
+                <form method="get" action="@Url.Action("Inbox", "Home")" class="d-flex gap-1 mb-2">
+                    <input type="hidden" name="filter" value="@Model.Filter" />
+                    <input type="text" name="query" value="@Model.SearchQuery" class="form-control form-control-sm" placeholder="Case #, Applicant, Title..." />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+                </form>
+                <div class="btn-group btn-group-sm w-100">
+                    <a href="@Url.Action("Inbox", "Home", new { filter = "all", query = Model.SearchQuery })"
+                       class="btn @(Model.Filter == "all" ? "btn-success" : "btn-outline-secondary")">All (@Model.Threads.Count)</a>
+                    <a href="@Url.Action("Inbox", "Home", new { filter = "unread", query = Model.SearchQuery })"
+                       class="btn @(Model.Filter == "unread" ? "btn-success" : "btn-outline-secondary")">Unread</a>
+                </div>
+            </div>
+
+            @if (Model.Threads.Count == 0)
+            {
+                <div class="p-4 text-center text-muted small">No case threads in your queue.</div>
+            }
+            else
+            {
+                @foreach (var t in Model.Threads)
+                {
+                    <a href="@Url.Action("Inbox", "Home", new { applicationId = t.ApplicationId, filter = Model.Filter, query = Model.SearchQuery })"
+                       class="thread-card @(t.ApplicationId == Model.SelectedApplicationId ? "active" : "")">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold small text-dark">@t.CaseNumber</span>
+                            @if (t.UnreadCount > 0)
+                            {
+                                <span class="badge rounded-pill text-bg-danger">@t.UnreadCount</span>
+                            }
+                        </div>
+                        <div class="small fw-semibold text-success">@t.ApplicantName (@t.ApplicantEmployeeNumber)</div>
+                        <div class="text-truncate small text-dark">@t.ManuscriptTitle</div>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <span class="badge text-bg-light border" style="font-size:0.68rem;">@t.ApplicationStatus</span>
+                            <small class="text-muted" style="font-size:0.68rem;">@t.LastMessageAt.ToLocalTime().ToString("dd MMM HH:mm")</small>
+                        </div>
+                    </a>
+                }
+            }
+        </div>
+
+        <!-- PANE 2: MESSAGE STREAM & REPLY -->
+        <div class="col-12 col-lg-4 chat-col">
+            @if (dossier is not null)
+            {
+                <div class="p-2 px-3 border-bottom bg-white d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold small">@dossier.CaseNumber — Messages</div>
+                        <small class="text-muted">Status: <strong>@dossier.StatusCode</strong></small>
+                    </div>
+                    <a href="@Url.Action("ViewApplication", "Home", new { applicationId = dossier.ApplicationId })"
+                       class="btn btn-xs btn-outline-secondary btn-sm">Full Form</a>
+                </div>
+
+                <div class="chat-scroll" id="chatFeed">
+                    @foreach (var m in Model.ActiveMessages)
+                    {
+                        <div class="bubble @(m.IsMine ? "mine" : "") @(m.IsConfidential ? "confidential" : "")">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <strong>@(m.IsMine ? "You" : m.AuthorName)</strong>
+                                <span class="text-muted" style="font-size:0.7rem;">@m.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                            </div>
+                            @if (m.IsConfidential)
+                            {
+                                <span class="badge text-bg-warning mb-1">Internal / Confidential</span>
+                            }
+                            <div class="small" style="white-space: pre-wrap;">@m.Body</div>
+                        </div>
+                    }
+                </div>
+
+                <form method="post" action="@Url.Action("SendMessage", "Home")" class="p-2 border-top bg-white">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="applicationId" value="@dossier.ApplicationId" />
+                    <textarea name="body" rows="2" class="form-control form-control-sm mb-2" placeholder="Write a message on @dossier.CaseNumber..." required></textarea>
+                    <div class="d-flex justify-content-between align-items-center">
+                        @if (Model.CurrentRoleCode != ApcRoleCodes.Applicant)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="isConfidential" value="true" id="chkConf" />
+                                <label class="form-check-label small text-muted" for="chkConf">Confidential internal note</label>
+                            </div>
+                        }
+                        else
+                        {
+                            <span></span>
+                        }
+                        <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-send me-1"></i>Send</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="p-5 text-center text-muted my-auto">Select a message thread to view conversation.</div>
+            }
+        </div>
+
+        <!-- PANE 3: COMPLETE APPLICANT DOSSIER & ROLE WORKFLOW TRANSITIONS -->
+        <div class="col-12 col-lg-5 dossier-col p-3">
+            @if (dossier is not null)
+            {
+                <!-- ROLE-BASED WORKFLOW TRANSITION ACTIONS -->
+                @if (dossier.AvailableTransitions.Count > 0)
+                {
+                    <div class="card border-success mb-3 shadow-sm">
+                        <div class="card-header bg-success text-white py-2 px-3 small fw-bold">
+                            <i class="bi bi-diagram-3-fill me-1"></i> Workflow Actions for @Model.CurrentRoleCode
+                        </div>
+                        <div class="card-body p-3">
+                            <form method="post" action="@Url.Action("TransitionApplication", "Home")">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="applicationId" value="@dossier.ApplicationId" />
+
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold mb-1">Decision / Routing Remarks</label>
+                                    <textarea name="remarks" rows="2" class="form-control form-control-sm"
+                                      placeholder="Enter screening notes, review recommendation, approval conditions, or payment details..."></textarea>
+                                </div>
+
+                                @if (Model.CurrentRoleCode == ApcRoleCodes.ResearchManager)
+                                {
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <div class="form-check mt-1">
+                                                <input class="form-check-input" type="checkbox" name="hasConflictOfInterest" value="true" id="chkCoi" />
+                                                <label class="form-check-label small text-danger fw-semibold" for="chkCoi">Declare Conflict of Interest</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <input type="number" step="0.01" name="approvedAmountZar" class="form-control form-control-sm" placeholder="Approved ZAR (if partial)" />
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (Model.CurrentRoleCode == ApcRoleCodes.FinanceOfficer)
+                                {
+                                    <div class="mb-2">
+                                        <input type="text" name="paymentReference" class="form-control form-control-sm" placeholder="EFT / Remittance Reference Number" />
+                                    </div>
+                                }
+
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    @foreach (var tr in dossier.AvailableTransitions)
+                                    {
+                                        <button type="submit" name="actionCode" value="@tr.ActionCode" class="btn btn-sm @tr.ButtonCssClass">
+                                            <i class="bi @tr.IconClass me-1"></i>@tr.ActionLabel
+                                        </button>
+                                    }
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                <!-- FULL APPLICANT & APPLICATION INFORMATION -->
+                <h6 class="fw-bold mb-1">Applicant &amp; Application Dossier</h6>
+                <span class="badge text-bg-secondary mb-2">@dossier.CaseNumber &bull; @dossier.StatusCode</span>
+
+                <!-- Section A -->
+                <div class="dossier-section-title">Section A — Applicant &amp; HR Profile</div>
+                <table class="table table-sm table-borderless small mb-2">
+                    <tr><th class="w-35 text-muted">Full Name:</th><td class="fw-semibold">@dossier.FullName</td></tr>
+                    <tr><th class="text-muted">Employee Number:</th><td>@dossier.EmployeeNumber</td></tr>
+                    <tr><th class="text-muted">NHLS Email:</th><td>@dossier.Email</td></tr>
+                    <tr><th class="text-muted">ORCID:</th><td>@dossier.Orcid</td></tr>
+                    <tr><th class="text-muted">Category:</th><td>@dossier.EmploymentCategory</td></tr>
+                    <tr><th class="text-muted">BU / Dept / Site:</th><td>BU #@dossier.BusinessUnitId &bull; Dept #@dossier.DepartmentId &bull; Site #@dossier.SiteId</td></tr>
+                    @if (!string.IsNullOrWhiteSpace(dossier.OtherInstitutionName))
+                    {
+                        <tr><th class="text-muted">Joint Institution:</th><td>@dossier.OtherInstitutionName (@dossier.OtherInstitutionFundingOutcome)</td></tr>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dossier.DiscrepancyReported))
+                    {
+                        <tr><th class="text-danger">HR Discrepancy:</th><td class="text-danger">@dossier.DiscrepancyReported</td></tr>
+                    }
+                </table>
+
+                <!-- Section B -->
+                <div class="dossier-section-title">Section B — Manuscript &amp; Authors</div>
+                <table class="table table-sm table-borderless small mb-2">
+                    <tr><th class="w-35 text-muted">Title:</th><td class="fw-semibold">@dossier.ManuscriptTitle</td></tr>
+                    <tr><th class="text-muted">DOI / Ref:</th><td>@dossier.ManuscriptDoi</td></tr>
+                    <tr><th class="text-muted">Acceptance Date:</th><td>@(dossier.AcceptanceDate?.ToString("yyyy-MM-dd") ?? "N/A")</td></tr>
+                    <tr><th class="text-muted">Author Role:</th><td>@dossier.ApplicantAuthorPosition</td></tr>
+                    <tr><th class="text-muted">NHLS Affiliation:</th><td>@dossier.NhlsAffiliationWording</td></tr>
+                    <tr><th class="text-muted">Ethics Ref:</th><td>@dossier.ResearchEthicsReference</td></tr>
+                </table>
+                @if (dossier.Authors.Count > 0)
+                {
+                    <div class="small bg-light p-2 rounded border mb-2">
+                        <strong>Authors:</strong>
+                        <ul class="mb-0 ps-3">
+                            @foreach (var au in dossier.Authors)
+                            {
+                                <li>@au</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <!-- Section C -->
+                <div class="dossier-section-title">Section C — Journal &amp; Open Access</div>
+                <table class="table table-sm table-borderless small mb-2">
+                    <tr><th class="w-35 text-muted">Journal:</th><td class="fw-semibold">@dossier.JournalName</td></tr>
+                    <tr><th class="text-muted">Publisher:</th><td>@dossier.PublisherName</td></tr>
+                    <tr><th class="text-muted">ISSN / eISSN:</th><td>@dossier.Issn</td></tr>
+                    <tr><th class="text-muted">Indexing:</th><td>@dossier.IndexingClaims</td></tr>
+                    <tr><th class="text-muted">Screening:</th><td>@dossier.ScreeningOutcome</td></tr>
+                    <tr><th class="text-muted">Waiver Requested:</th><td>@dossier.WaiverRequested</td></tr>
+                </table>
+
+                <!-- Section D -->
+                <div class="dossier-section-title">Section D — APC Fee &amp; Funding Request</div>
+                <table class="table table-sm table-borderless small mb-2">
+                    <tr><th class="w-35 text-muted">Invoice / Quote #:</th><td>@dossier.InvoiceNumber (@(dossier.InvoiceDate?.ToString("yyyy-MM-dd") ?? "N/A"))</td></tr>
+                    <tr><th class="text-muted">APC Amount:</th><td>@dossier.CurrencyCode @dossier.ApcAmount.ToString("N2")</td></tr>
+                    <tr><th class="text-muted">Discount / Co-Fund:</th><td>-@dossier.DiscountWaiverAmount.ToString("N2") / -@dossier.ConfirmedCofundingAmount.ToString("N2")</td></tr>
+                    <tr><th class="text-muted">Requested from NHLS:</th><td class="fw-bold text-success">@dossier.CurrencyCode @dossier.AmountRequested.ToString("N2")</td></tr>
+                    @if (dossier.ZarEquivalent.HasValue)
+                    {
+                        <tr><th class="text-muted">ZAR Equivalent:</th><td>R @dossier.ZarEquivalent.Value.ToString("N2") (Rate: @dossier.ExchangeRate)</td></tr>
+                    }
+                </table>
+
+                <!-- Section F -->
+                <div class="dossier-section-title">Section F — Supporting Documents</div>
+                @if (dossier.Attachments.Count == 0)
+                {
+                    <p class="small text-muted">No documents uploaded.</p>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush small mb-2">
+                        @foreach (var doc in dossier.Attachments)
+                        {
+                            <a href="@Url.Action("DownloadDocument", "Home", new { versionId = doc.VersionId })"
+                               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-1 px-2">
+                                <span><i class="bi bi-paperclip me-1"></i>@doc.FileName</span>
+                                <span class="badge text-bg-light border">Download</span>
+                            </a>
+                        }
+                    </div>
+                }
+
+                <!-- Audit Trail -->
+                <div class="dossier-section-title">Workflow Audit Trail</div>
+                @foreach (var h in dossier.StatusHistory)
+                {
+                    <div class="border-start border-2 border-success ps-2 mb-2 small">
+                        <div class="fw-semibold">@h.ActionCode &rarr; @h.ToStatusCode</div>
+                        <div class="text-muted" style="font-size:0.72rem;">@h.ActorName (@h.ActorRoleCode) &bull; @h.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</div>
+                        @if (!string.IsNullOrWhiteSpace(h.Remarks))
+                        {
+                            <div class="text-dark mt-1">@h.Remarks</div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="p-5 text-center text-muted">Open a message on the left to inspect the applicant's full profile, manuscript, journal, financials, and documents.</div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const chatFeed = document.getElementById('chatFeed');
+        if (chatFeed) chatFeed.scrollTop = chatFeed.scrollHeight;
+    </script>
+}

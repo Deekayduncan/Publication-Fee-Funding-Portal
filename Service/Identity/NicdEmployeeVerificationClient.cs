@@ -51,11 +51,18 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
         try
         {
             using var response = await _httpClient.PostAsJsonAsync(requestUri, body, JsonOptions, cancellationToken);
-            var payload = await response.Content.ReadFromJsonAsync<VerifyEmployeeResponse>(JsonOptions, cancellationToken);
+            var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
-            if (payload is null)
+            if (string.IsNullOrWhiteSpace(rawBody))
             {
                 _logger.LogWarning("Employee verification returned an empty body with status {StatusCode}.", (int)response.StatusCode);
+                return Failed("Employee verification did not return a result.");
+            }
+
+            var payload = JsonSerializer.Deserialize<VerifyEmployeeResponse>(rawBody, JsonOptions);
+            if (payload is null)
+            {
+                _logger.LogWarning("Employee verification returned an invalid JSON body with status {StatusCode}.", (int)response.StatusCode);
                 return Failed("Employee verification did not return a result.");
             }
 
@@ -71,6 +78,29 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
             }
 
             var session = payload.Session;
+            var hierarchy = (session.ReportingHierarchy.Count > 0 ? session.ReportingHierarchy : payload.ReportingHierarchy)
+                .Select(h => new VerifiedReportingHierarchyItem
+                {
+                    Level = h.Level,
+                    EmployeeRid = h.EmployeeRid,
+                    HrNumber = h.HrNumber?.Trim(),
+                    Title = h.Title?.Trim(),
+                    FirstName = h.FirstName?.Trim(),
+                    Surname = h.Surname?.Trim(),
+                    FullName = h.FullName?.Trim(),
+                    Email = h.Email?.Trim(),
+                    Phone = h.Phone?.Trim(),
+                    MobilePhone = h.MobilePhone?.Trim(),
+                    Occupation = h.Occupation?.Trim(),
+                    JobTitle = h.JobTitle?.Trim(),
+                    Department = h.Department?.Trim(),
+                    OccupationRid = h.OccupationRid is > 0 ? h.OccupationRid : null,
+                    DepartmentRid = h.DepartmentRid is > 0 ? h.DepartmentRid : null,
+                    SupervisorEmpNum = h.SupervisorEmpNum?.Trim(),
+                    SupervisorName = h.SupervisorName?.Trim()
+                })
+                .ToList();
+
             return new EmployeeVerificationResult
             {
                 IsVerified = true,
@@ -78,8 +108,16 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
                 FirstName = session.Profile?.FirstName?.Trim(),
                 Surname = string.IsNullOrWhiteSpace(session.Surname) ? body.Surname : session.Surname.Trim(),
                 Email = FirstNonEmpty(session.Email, session.Profile?.Email),
+                Address = FirstNonEmpty(session.Profile?.Address, session.Address),
+                Department = FirstNonEmpty(session.Profile?.Department, session.Department),
+                DepartmentRid = session.Profile?.DepartmentRid ?? session.DepartmentRid,
+                Occupation = FirstNonEmpty(session.Profile?.Occupation, session.Occupation),
+                OccupationRid = session.Profile?.OccupationRid ?? session.OccupationRid,
+                EmployeeRid = session.EmployeeRid > 0 && session.EmployeeRid <= int.MaxValue ? (int)session.EmployeeRid : null,
                 ExternalSubjectId = session.UserUid?.ToString()
-                    ?? (session.EmployeeRid > 0 ? session.EmployeeRid.ToString() : null)
+                    ?? (session.EmployeeRid > 0 ? session.EmployeeRid.ToString() : null),
+                RawSessionJson = rawBody,
+                ReportingHierarchy = hierarchy
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -114,6 +152,8 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
 
         public EmployeeSession? Session { get; set; }
 
+        public List<HierarchyNode> ReportingHierarchy { get; set; } = [];
+
         public string? Error { get; set; }
     }
 
@@ -125,11 +165,23 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
 
         public string? Email { get; set; }
 
+        public string? Address { get; set; }
+
+        public string? Department { get; set; }
+
+        public int? DepartmentRid { get; set; }
+
+        public string? Occupation { get; set; }
+
+        public int? OccupationRid { get; set; }
+
         public long EmployeeRid { get; set; }
 
         public long? UserUid { get; set; }
 
         public EmployeeProfile? Profile { get; set; }
+
+        public List<HierarchyNode> ReportingHierarchy { get; set; } = [];
     }
 
     private sealed class EmployeeProfile
@@ -137,5 +189,52 @@ public sealed class NicdEmployeeVerificationClient : IEmployeeVerificationClient
         public string? FirstName { get; set; }
 
         public string? Email { get; set; }
+
+        public string? Address { get; set; }
+
+        public string? Department { get; set; }
+
+        public int? DepartmentRid { get; set; }
+
+        public string? Occupation { get; set; }
+
+        public int? OccupationRid { get; set; }
+    }
+
+    private sealed class HierarchyNode
+    {
+        public int Level { get; set; }
+
+        public int EmployeeRid { get; set; }
+
+        public string? HrNumber { get; set; }
+
+        public string? Title { get; set; }
+
+        public string? FirstName { get; set; }
+
+        public string? Surname { get; set; }
+
+        public string? FullName { get; set; }
+
+        public string? Email { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? MobilePhone { get; set; }
+
+        public string? Occupation { get; set; }
+
+        public string? JobTitle { get; set; }
+
+        public string? Department { get; set; }
+
+        public int? OccupationRid { get; set; }
+
+        public int? DepartmentRid { get; set; }
+
+        public string? SupervisorEmpNum { get; set; }
+
+        public string? SupervisorName { get; set; }
     }
 }

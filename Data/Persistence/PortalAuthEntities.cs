@@ -10,6 +10,26 @@ public sealed class PortalUserEntity
 
     public string? Email { get; set; }
 
+    public string? Address { get; set; }
+
+    public string? Department { get; set; }
+
+    public string? Occupation { get; set; }
+
+    public string? ManagerFullName { get; set; }
+
+    public string? ManagerEmail { get; set; }
+
+    public string? ManagerHrNumber { get; set; }
+
+    public int? ManagerOccupationRid { get; set; }
+
+    public int? ManagerDepartmentRid { get; set; }
+
+    public string? ManagerJobTitle { get; set; }
+
+    public int? ManagerEmployeeRid { get; set; }
+
     public string? ExternalSubjectId { get; set; }
 
     public string AuthProvider { get; set; } = "Verify";

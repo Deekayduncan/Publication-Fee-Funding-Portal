@@ -5,6 +5,32 @@
     var verifyError = ViewData["VerifyError"] as string;
 }
 
+<!-- Fancy Green Soft UI Verification Loader -->
+<div id="nhlsVerifyLoader" class="nhls-loader-overlay" role="status" aria-live="polite" aria-hidden="true">
+    <div class="nhls-loader-card">
+        <div class="nhls-badge-stage">
+            <div class="nhls-ripple-ring"></div>
+            <div class="nhls-ripple-ring nhls-ripple-ring--delayed"></div>
+            <div class="nhls-id-emblem">
+                <i class="bi bi-shield-check"></i>
+            </div>
+        </div>
+
+        <h5 class="nhls-loader-title">Verifying Employee Identity</h5>
+        <p class="nhls-loader-sub">Checking your NHLS employee record and preparing your portal session...</p>
+
+        <div class="nhls-progress-track" aria-hidden="true">
+            <div class="nhls-progress-bar"></div>
+        </div>
+
+        <div class="nhls-status-dots" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </div>
+</div>
+
 <div class="auth-split-wrapper">
     <div class="row g-0 align-items-stretch min-vh-auth">
 
@@ -46,7 +72,7 @@
                         <span id="spVerifyAlertMsg">@verifyError</span>
                     </div>
 
-                    <form id="frmEmployeeVerify" method="post" action="/Account/VerifyEmployee" novalidate>
+                    <form id="frmEmployeeVerify" method="post" action="/Account/VerifyEmployee">
                         @Html.AntiForgeryToken()
 
                         <div class="mb-3">
@@ -107,7 +133,7 @@
 
                         <button type="submit" id="btnVerifyContinue" class="btn btn-nhls w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2">
                             <span>Verify &amp; Continue</span>
-                            <i class="bi bi-arrow-right"></i>
+                            <i class="bi bi-arrow-right btn-nhls-arrow"></i>
                         </button>
                     </form>
 
@@ -131,3 +157,8 @@
 
     </div>
 </div>
+
+@section Scripts {
+  
+    <script src="~/App_Scripts/Auth.js" asp-append-version="true"></script>
+}

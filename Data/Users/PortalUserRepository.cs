@@ -14,9 +14,16 @@ public sealed class PortalUserRepository : IPortalUserRepository
 
     public async Task<PortalUserRecord?> FindByEmployeeNumberAsync(string employeeNumber, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(employeeNumber))
+        {
+            return null;
+        }
+
+        var normalizedEmployeeNumber = employeeNumber.Trim();
+
         var user = await _database.PortalUsers
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.EmployeeNumber == employeeNumber, cancellationToken);
+            .FirstOrDefaultAsync(item => item.EmployeeNumber == normalizedEmployeeNumber, cancellationToken);
 
         return user is null ? null : await ToRecordAsync(user, cancellationToken);
     }
@@ -51,6 +58,9 @@ public sealed class PortalUserRepository : IPortalUserRepository
         entity.EmployeeNumber = user.EmployeeNumber;
         entity.FullName = user.FullName;
         entity.Email = user.Email;
+        entity.Address = user.Address;
+        entity.Department = user.Department;
+        entity.Occupation = user.Occupation;
         entity.ExternalSubjectId = user.ExternalSubjectId;
         entity.AuthProvider = user.AuthProvider;
         entity.IsActive = user.IsActive;
@@ -137,6 +147,9 @@ public sealed class PortalUserRepository : IPortalUserRepository
             EmployeeNumber = user.EmployeeNumber,
             FullName = user.FullName,
             Email = user.Email,
+            Address = user.Address,
+            Department = user.Department,
+            Occupation = user.Occupation,
             ExternalSubjectId = user.ExternalSubjectId,
             AuthProvider = user.AuthProvider,
             IsActive = user.IsActive,

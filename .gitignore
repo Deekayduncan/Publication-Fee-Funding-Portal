@@ -99,7 +99,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
-secrets.json
+# secrets.json
 docker-compose.override.yml
 
 # Local databases (remove these patterns if you want to version database files)

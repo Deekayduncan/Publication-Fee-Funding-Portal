@@ -1,24 +1,1478 @@
-﻿@{
+﻿@model IEnumerable<Web.Models.ApplicantProfileViewModel>
+@{
     ViewBag.Title = "Home";
     var signedIn = User.Identity?.IsAuthenticated == true;
-}
+    var records = Model ?? Enumerable.Empty<Web.Models.ApplicantProfileViewModel>();
+    var newApplication = ViewBag.NewApplication as Web.Models.ApplicantProfileViewModel
+                         ?? new Web.Models.ApplicantProfileViewModel();
 
-<div class="soft-card p-4">
-    @if (signedIn)
-    {
-        <span class="verify-step-pill">Signed in</span>
-        <h1 class="h4 fw-bold mt-2 mb-2">Welcome, @User.Identity?.Name</h1>
-        <p class="text-muted mb-3">Your portal user record is kept here. Passwords are not stored.</p>
-        @if (User.IsInRole("SystemAdministrator") || User.IsInRole("AarAdministrator"))
+    var hasEmployeeNumber = !string.IsNullOrWhiteSpace(newApplication.EmployeeNumber);
+    var hasFullName = !string.IsNullOrWhiteSpace(newApplication.FullName);
+    var hasNhlsEmail = !string.IsNullOrWhiteSpace(newApplication.NhlsEmail);
+
+    var buOptions = newApplication.BusinessUnits ?? Enumerable.Empty<SelectListItem>();
+    var matchedBuOption = buOptions.FirstOrDefault(o =>
+        string.Equals(o.Value?.Trim(), newApplication.BusinessUnitId?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        (!string.IsNullOrWhiteSpace(newApplication.BusinessUnitId) &&
+         string.Equals(o.Text?.Trim(), newApplication.BusinessUnitId.Trim(), StringComparison.OrdinalIgnoreCase)));
+    var hasBusinessUnit = matchedBuOption != null;
+    var deptOptions = newApplication.Departments ?? Enumerable.Empty<SelectListItem>();
+    var matchedDeptOption = string.IsNullOrWhiteSpace(newApplication.DepartmentId)
+        ? null
+        : deptOptions.FirstOrDefault(o =>
+            string.Equals(o.Value?.Trim(), newApplication.DepartmentId.Trim(), StringComparison.OrdinalIgnoreCase));
+    var hasDepartment = matchedDeptOption != null || !string.IsNullOrWhiteSpace(newApplication.Department);
+
+    var siteOptions = newApplication.ProvinceSites ?? Enumerable.Empty<SelectListItem>();
+    var matchedSiteOption = siteOptions.FirstOrDefault(o =>
+        string.Equals(o.Value?.Trim(), newApplication.ProvinceSiteId?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        (!string.IsNullOrWhiteSpace(newApplication.ProvinceSiteId) &&
+         string.Equals(o.Text?.Trim(), newApplication.ProvinceSiteId.Trim(), StringComparison.OrdinalIgnoreCase)));
+    var hasProvinceSite = matchedSiteOption != null;
+
+    var hasPosition = !string.IsNullOrWhiteSpace(newApplication.PositionDesignation);
+    var hasManagerHod = !string.IsNullOrWhiteSpace(newApplication.ManagerFullName)
+                        || !string.IsNullOrWhiteSpace(newApplication.ManagerHodDisplay)
+                        || !string.IsNullOrWhiteSpace(newApplication.ManagerHodId);
+    var hasOrcid = !string.IsNullOrWhiteSpace(newApplication.Orcid);
+    var hasAddress = !string.IsNullOrWhiteSpace(newApplication.Address);
+    var hasOccupation = !string.IsNullOrWhiteSpace(newApplication.Occupation);
+    var isSaved = newApplication.ApplicationId.HasValue && newApplication.ApplicationId.Value > 0;
+    var showForm = ViewBag.ShowForm == true || isSaved || !ViewData.ModelState.IsValid;
+    var savedDocs = newApplication.SavedAttachments ?? new List<Web.Models.ApplicantProfileViewModel.SavedAttachmentItem>();
+
+    var managerDisplayValue = !string.IsNullOrWhiteSpace(newApplication.ManagerFullName)
+        ? newApplication.ManagerFullName
+        : newApplication.ManagerHodDisplay;
+
+    string? GetSavedDocLink(int docTypeId) => savedDocs
+        .FirstOrDefault(d => d.DocumentTypeId == docTypeId)?.FileName;
+
+    int? GetSavedDocVersionId(int docTypeId) => savedDocs
+        .FirstOrDefault(d => d.DocumentTypeId == docTypeId)?.VersionId;
+}
+<link href="~/app.css/superstyle.css" rel="stylesheet" />
+
+@if (signedIn)
+{
+    <!-- 1. PRIMARY QUICK ACTIONS BOX -->
+    <div class="travel-accent-box d-flex flex-wrap justify-content-center gap-4 mb-4">
+        <button type="button" id="btnToggleCreateApplication" class="soft-nav-btn create-btn border-0">
+            <i class="bi bi-file-earmark-plus"></i>
+            <span>@(isSaved ? $"Editing Application #{newApplication.ApplicationId}" : "Create application")</span>
+        </button>
+
+        <a href="#tblApplicantProfile" class="soft-nav-btn search-btn">
+            <i class="bi bi-search"></i>
+            <span>Search application</span>
+        </a>
+    </div>
+
+    <!-- 2 & 3. SEARCH + SAVED RECORDS (HIDDEN WHILE CREATING/EDITING APPLICATION) -->
+    <div id="savedApplicationsPanel" style="display: @(showForm ? "none" : "block");">
+        <!-- 2. MY APPLICATIONS SEARCH CARD -->
+        <div class="soft-container-card p-4 mb-4">
+            <div class="d-flex align-items-center fw-bold text-success mb-1" style="color: #1B4D1B !important;">
+                <i class="bi bi-list-ul me-2 fs-5"></i>
+                <span class="fs-5">My applications</span>
+            </div>
+            <p class="text-muted small mb-4">
+                Applications logged with your verified email. Search by reference if you need a specific application.
+            </p>
+
+            <form id="searchApplicationsForm"
+                  action="@Url.Action("Index", "Home")"
+                  method="get">
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-8 col-lg-9">
+                        <label class="form-label small fw-bold text-secondary mb-1">Email or reference number</label>
+                        <input type="text"
+                               name="query"
+                               class="form-control"
+                               placeholder="your.name@NHLS.AC.ZA"
+                               value="@(ViewBag.SearchQuery ?? string.Empty)"
+                               style="border-color: #ccd7c5; border-radius: 8px; padding: 0.55rem 0.75rem;" />
+                    </div>
+                    <div class="col-12 col-md-4 col-lg-3">
+                        <button type="submit" class="btn btn-search-nhls w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-search"></i>
+                            <span>Search</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- 3. SAVED RECORDS -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 section-divider mt-0 mb-3">
+            <div class="d-flex align-items-center fw-bold text-dark">
+                <i class="bi bi-person-badge me-2"></i>
+                <span>Saved Applications</span>
+            </div>
+        </div>
+
+        @if (!records.Any())
         {
-            <a class="btn btn-nhls" href="/Account/Users">Portal users</a>
+            <div class="soft-container-card p-4 mb-4 text-center">
+                <p class="fw-semibold text-muted m-0">No application</p>
+            </div>
         }
-    }
-    else
-    {
+        else
+        {
+            <div class="soft-container-card p-3 mb-4">
+                <div class="table-responsive">
+                    <table id="tblApplicantProfile" class="table table-modern table-hover align-middle w-100 mb-0">
+                        <thead>
+                            <tr>
+                                <th>Ref #</th>
+                                <th>Employee No.</th>
+                                <th>Full Name</th>
+                                <th>Manuscript Title</th>
+                                <th>Business Unit</th>
+                                <th>NHLS Email</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in records)
+                            {
+                                <tr>
+                                    <td class="fw-semibold text-muted">#@item.ApplicationId</td>
+                                    <td class="fw-semibold text-dark">@item.EmployeeNumber</td>
+                                    <td>@item.FullName</td>
+                                    <td>@item.ManuscriptTitle</td>
+                                    <td>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2">
+                                            @item.BusinessUnitId
+                                        </span>
+                                    </td>
+                                    <td>@item.NhlsEmail</td>
+                                    <td>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2">
+                                            @(string.IsNullOrWhiteSpace(item.ManuscriptStatus) ? "Draft" : item.ManuscriptStatus)
+                                        </span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="@Url.Action("ViewApplication", "Home", new { applicationId = item.ApplicationId })"
+                                           class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 me-1"
+                                           title="View Details">
+                                            <i class="bi bi-eye"></i>
+                                            <span>View</span>
+                                        </a>
+
+                                        <a href="@Url.Action("Index", "Home", new { applicationId = item.ApplicationId, edit = true })"
+                                           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 me-1"
+                                           title="Update Record">
+                                            <i class="bi bi-pencil-square"></i>
+                                            <span>Update</span>
+                                        </a>
+
+                                        <form action="@Url.Action("SubmitApplication", "Home")" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="applicationId" value="@item.ApplicationId" />
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-success d-inline-flex align-items-center gap-1"
+                                                    title="Submit Application">
+                                                <i class="bi bi-send-check"></i>
+                                                <span>Submit</span>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- 4. FULL APPLICATION FORM (SECTIONS A–F, MODEL VALIDATED) -->
+    <div id="createApplicationSection" class="mt-4" style="display: @(showForm ? "block" : "none");">
+        <div id="createApplicationFormHost" class="card profile-card">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm m-4 mb-0" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger rounded-3 shadow-sm m-4 mb-0" role="alert">
+                    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-2"></i>Please correct the following validation errors:</div>
+                    @Html.ValidationSummary(excludePropertyErrors: false, message: null, htmlAttributes: new { @class = "mb-0 small" })
+                </div>
+            }
+
+            <div class="profile-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    @if (isSaved)
+                    {
+                        <span class="badge bg-white text-dark mb-2 px-2 py-1 fw-semibold">Editing Application #@newApplication.ApplicationId</span>
+                    }
+                    <h3 class="mb-1 fw-bold">Publication Fee Funding Application</h3>
+                    <p class="mb-0 opacity-75 small">Complete Sections A–F and save your application.</p>
+                </div>
+                <div class="text-end">
+                    <i class="bi bi-journal-check fs-1 opacity-75"></i>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-lg-5">
+                <form id="publicationFundingForm"
+                      action="@Url.Action("SaveApplication", "Home")"
+                      method="post"
+                      enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="ApplicationId" name="ApplicationId" value="@newApplication.ApplicationId" />
+
+                    <!-- SECTION A: APPLICANT PROFILE -->
+                    <div class="form-section-divider mt-0">
+                        <i class="bi bi-person-badge me-2"></i> Section A. Applicant Profile
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="EmployeeNumber" class="form-label">Employee / Personnel Number</label>
+                                <span class="badge-soft-teal">
+                                    <i class="bi @(hasEmployeeNumber ? "bi-lock-fill" : "bi-person-badge") me-1"></i>
+                                    @(hasEmployeeNumber ? "Prepopulated" : "Identity")
+                                </span>
+                            </div>
+                            <input id="EmployeeNumber" name="EmployeeNumber" value="@newApplication.EmployeeNumber" class="form-control" readonly />
+                            @Html.ValidationMessage("EmployeeNumber", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="FullName" class="form-label">Full Name</label>
+                                <span class="badge-soft-teal">
+                                    <i class="bi @(hasFullName ? "bi-lock-fill" : "bi-person-check") me-1"></i>
+                                    @(hasFullName ? "Prepopulated" : "Identity")
+                                </span>
+                            </div>
+                            <input id="FullName" name="FullName" value="@newApplication.FullName" class="form-control" readonly />
+                            @Html.ValidationMessage("FullName", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="NhlsEmail" class="form-label">NHLS Email</label>
+                                <span class="badge-soft-teal">
+                                    <i class="bi @(hasNhlsEmail ? "bi-envelope-check" : "bi-envelope") me-1"></i>
+                                    @(hasNhlsEmail ? "Prepopulated" : "Notification")
+                                </span>
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+                                <input id="NhlsEmail" name="NhlsEmail" value="@newApplication.NhlsEmail" type="email" class="form-control border-start-0" readonly />
+                            </div>
+                            @Html.ValidationMessage("NhlsEmail", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="Address" class="form-label">Address</label>
+                                @if (hasAddress)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                            </div>
+                            <input id="Address" name="Address" value="@newApplication.Address" class="form-control" placeholder="Enter address..." />
+                            @Html.ValidationMessage("Address", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="BusinessUnitId" class="form-label">
+                                    Business unit / institute / academic division <span class="text-danger">*</span>
+                                </label>
+                                @if (hasBusinessUnit)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                            </div>
+                            <select id="BusinessUnitId" name="BusinessUnitId" class="form-select">
+                                <option value="">-- Select Business Unit / Institute --</option>
+                                @foreach (var opt in buOptions)
+                                {
+                                    var isSelected = matchedBuOption != null && opt == matchedBuOption;
+                                    <option value="@opt.Value" selected="@(isSelected ? "selected" : null)">@opt.Text</option>
+                                }
+                            </select>
+                            @Html.ValidationMessage("BusinessUnitId", new { @class = "text-danger small" })
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="DepartmentId" class="form-label">
+                                    Department / discipline <span class="text-danger">*</span>
+                                </label>
+                                @if (hasDepartment)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                            </div>
+                            <select id="DepartmentId" name="DepartmentId" class="form-select">
+                                <option value="">-- Select Department / Discipline --</option>
+                                @if (matchedDeptOption == null && !string.IsNullOrWhiteSpace(newApplication.DepartmentId))
+                                {
+                                    <option value="@newApplication.DepartmentId" selected="selected">
+                                        @(string.IsNullOrWhiteSpace(newApplication.Department) ? newApplication.DepartmentId : newApplication.Department)
+                                    </option>
+                                }
+                                @foreach (var opt in deptOptions)
+                                {
+                                    var isSelected = matchedDeptOption != null && opt == matchedDeptOption;
+                                    <option value="@opt.Value" selected="@(isSelected ? "selected" : null)">@opt.Text</option>
+                                }
+                            </select>
+                            @Html.ValidationMessage("DepartmentId", new { @class = "text-danger small" })
+                        </div>
+                            <div class="col-md-6">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <label for="ProvinceSiteId" class="form-label">
+                                        Province / site <span class="text-danger">*</span>
+                                    </label>
+                                    @if (hasProvinceSite)
+                                    {
+                                        <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                    }
+                                </div>
+                                <select id="ProvinceSiteId" name="ProvinceSiteId" class="form-select">
+                                    <option value="">-- Select Province / Site --</option>
+                                    @foreach (var opt in siteOptions)
+                                    {
+                                        var isSelected = matchedSiteOption != null && opt == matchedSiteOption;
+                                        <option value="@opt.Value" selected="@(isSelected ? "selected" : null)">@opt.Text</option>
+                                    }
+                                </select>
+                                @Html.ValidationMessage("ProvinceSiteId", new { @class = "text-danger small" })
+                            </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="PositionDesignation" class="form-label">
+                                    Position / designation <span class="text-danger">*</span>
+                                </label>
+                                @if (hasPosition || hasOccupation)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                            </div>
+                            <input id="PositionDesignation"
+                                   name="PositionDesignation"
+                                   value="@(!string.IsNullOrWhiteSpace(newApplication.PositionDesignation) ? newApplication.PositionDesignation : newApplication.Occupation)"
+                                   list="positionOptions"
+                                   class="form-control"
+                                   placeholder="Select or type designation..."
+                                   autocomplete="off" />
+                            <datalist id="positionOptions">
+                                @foreach (var opt in newApplication.Positions)
+                                {
+                                    <option value="@opt.Value"></option>
+                                }
+                            </datalist>
+                            @Html.ValidationMessage("PositionDesignation", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-7">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="ManagerHodDisplay" class="form-label">Manager / HOD Details</label>
+                                @if (hasManagerHod)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft-amber">Conditional</span>
+                                }
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                                <input id="ManagerHodDisplay"
+                                       name="ManagerHodDisplay"
+                                       value="@managerDisplayValue"
+                                       class="form-control"
+                                       placeholder="Search directory by name or email..."
+                                       autocomplete="off" />
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        title="Clear selection"
+                                        onclick="['ManagerHodDisplay','ManagerHodId','ManagerFullName','ManagerEmail','ManagerHrNumber','ManagerOccupationRid','ManagerDepartmentRid','ManagerJobTitle','ManagerEmployeeRid'].forEach(function(id){ var el = document.getElementById(id); if (el) el.value = ''; });">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(newApplication.ManagerEmail) || !string.IsNullOrWhiteSpace(newApplication.ManagerJobTitle) || !string.IsNullOrWhiteSpace(newApplication.ManagerHrNumber))
+                            {
+                                <div class="form-text text-muted small mt-1">
+                                    @string.Join(" · ", new[]
+                                    {
+                                        newApplication.ManagerJobTitle,
+                                                        newApplication.ManagerEmail,
+                                                        !string.IsNullOrWhiteSpace(newApplication.ManagerHrNumber) ? $"HR #{newApplication.ManagerHrNumber}" : null
+                                                        }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                        </div>
+                                                }
+                            <input id="ManagerHodId" name="ManagerHodId" value="@newApplication.ManagerHodId" type="hidden" />
+                            <input id="ManagerFullName" name="ManagerFullName" value="@newApplication.ManagerFullName" type="hidden" />
+                            <input id="ManagerEmail" name="ManagerEmail" value="@newApplication.ManagerEmail" type="hidden" />
+                            <input id="ManagerHrNumber" name="ManagerHrNumber" value="@newApplication.ManagerHrNumber" type="hidden" />
+                            <input id="ManagerOccupationRid" name="ManagerOccupationRid" value="@newApplication.ManagerOccupationRid" type="hidden" />
+                            <input id="ManagerDepartmentRid" name="ManagerDepartmentRid" value="@newApplication.ManagerDepartmentRid" type="hidden" />
+                            <input id="ManagerJobTitle" name="ManagerJobTitle" value="@newApplication.ManagerJobTitle" type="hidden" />
+                            <input id="ManagerEmployeeRid" name="ManagerEmployeeRid" value="@newApplication.ManagerEmployeeRid" type="hidden" />
+                            @Html.ValidationMessage("ManagerHodId", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-5">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="Orcid" class="form-label">ORCID iD</label>
+                                @if (hasOrcid)
+                                {
+                                    <span class="badge-soft-teal"><i class="bi bi-check-circle me-1"></i>Prepopulated</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft-blue">Recommended</span>
+                                }
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white fw-bold text-success" style="font-size: 0.85rem;">iD</span>
+                                <input id="Orcid" name="Orcid" value="@newApplication.Orcid" class="form-control" placeholder="0000-0000-0000-0000" maxlength="19" />
+                            </div>
+                            @Html.ValidationMessage("Orcid", new { @class = "text-danger small" })
+                        </div>
+                    </div>
+
+                    <!-- SECTION B: ARTICLE AND AUTHORSHIP -->
+                    <div class="form-section-divider">
+                        <i class="bi bi-file-earmark-text me-2"></i> Section B. Article and Authorship
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-8">
+                            <label for="ManuscriptTitle" class="form-label">
+                                Manuscript title <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="ManuscriptTitle" name="ManuscriptTitle" rows="2" class="form-control" placeholder="Enter full manuscript title...">@newApplication.ManuscriptTitle</textarea>
+                            @Html.ValidationMessage("ManuscriptTitle", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="PublicationType" class="form-label">
+                                Publication type <span class="text-danger">*</span>
+                            </label>
+                            <select id="PublicationType" name="PublicationType" class="form-select">
+                                <option value="">-- Select Publication Type --</option>
+                                @if (newApplication.PublicationTypes != null)
+                                {
+                                    @foreach (var opt in newApplication.PublicationTypes)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.PublicationType, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("PublicationType", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <label for="AbstractSummary" class="form-label">
+                                Abstract / summary <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="AbstractSummary" name="AbstractSummary" rows="4" class="form-control" placeholder="Enter abstract or summary...">@newApplication.AbstractSummary</textarea>
+                            @Html.ValidationMessage("AbstractSummary", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="ManuscriptReferenceDoi" class="form-label">Manuscript Reference / DOI</label>
+                                <span class="badge-soft-amber">Conditional</span>
+                            </div>
+                            <input id="ManuscriptReferenceDoi" name="ManuscriptReferenceDoi" value="@newApplication.ManuscriptReferenceDoi" class="form-control" placeholder="e.g., 10.1000/xyz123 or MS-2026-001" />
+                            @Html.ValidationMessage("ManuscriptReferenceDoi", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="ManuscriptStatus" class="form-label">
+                                Application / manuscript status <span class="text-danger">*</span>
+                            </label>
+                            <select id="ManuscriptStatus" name="ManuscriptStatus" class="form-select">
+                                <option value="">-- Select Status --</option>
+                                @if (newApplication.ManuscriptStatuses != null)
+                                {
+                                    @foreach (var opt in newApplication.ManuscriptStatuses)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.ManuscriptStatus, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("ManuscriptStatus", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="AcceptanceDate" class="form-label">Acceptance Date</label>
+                                <span class="badge-soft-amber">Conditional</span>
+                            </div>
+                            <input id="AcceptanceDate" name="AcceptanceDate" value="@(newApplication.AcceptanceDate?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+                            @Html.ValidationMessage("AcceptanceDate", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ApplicantAuthorPosition" class="form-label">
+                                NHLS applicant author position <span class="text-danger">*</span>
+                            </label>
+                            <select id="ApplicantAuthorPosition" name="ApplicantAuthorPosition" class="form-select">
+                                <option value="">-- Select Author Position --</option>
+                                @if (newApplication.AuthorPositions != null)
+                                {
+                                    @foreach (var opt in newApplication.AuthorPositions)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.ApplicantAuthorPosition, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("ApplicantAuthorPosition", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="ResearchEthicsReference" class="form-label">Research Project / Ethics Reference (AARMS / AAR)</label>
+                                <span class="badge-soft-amber">Conditional</span>
+                            </div>
+                            <input id="ResearchEthicsReference" name="ResearchEthicsReference" value="@newApplication.ResearchEthicsReference" class="form-control" placeholder="AARMS or AAR reference number..." />
+                            @Html.ValidationMessage("ResearchEthicsReference", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label mb-0">Authors <span class="text-danger">*</span></label>
+                                <button type="button" id="btnAddAuthorRow" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-plus-circle me-1"></i>Add Author
+                                </button>
+                            </div>
+
+                            <div id="authorsRowsContainer" class="d-flex flex-column gap-2">
+                                @{
+                                    var authorRows = (newApplication.Authors != null && newApplication.Authors.Count > 0)
+                                    ? newApplication.Authors
+                                    : new List<Web.Models.AuthorInputModel>
+                                    {
+                                                        new() { FullName = newApplication.FullName, Email = newApplication.NhlsEmail, IsNhls = true, IsCorresponding = true }
+                                    };
+                                }
+
+                                @for (var idx = 0; idx < authorRows.Count; idx++)
+                                {
+                                    var a = authorRows[idx];
+                                    <div class="row g-2 align-items-center border rounded-3 p-2 bg-light author-row">
+                                        <div class="col-md-3">
+                                            <input name="Authors[@idx].FullName" value="@a.FullName" class="form-control form-control-sm" placeholder="Full name *" required />
+                                        </div>
+                                        <div class="col-md-3">
+                                            <input name="Authors[@idx].Affiliation" value="@a.Affiliation" class="form-control form-control-sm" placeholder="Affiliation / Institution" />
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input name="Authors[@idx].Email" value="@a.Email" type="email" class="form-control form-control-sm" placeholder="Email" />
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input name="Authors[@idx].Contribution" value="@a.Contribution" class="form-control form-control-sm" placeholder="Contribution" />
+                                        </div>
+                                        <div class="col-md-2 d-flex align-items-center justify-content-between gap-1">
+                                            <div class="form-check form-check-inline m-0">
+                                                <input type="hidden" name="Authors[@idx].IsNhls" value="false" />
+                                                <input class="form-check-input" type="checkbox" name="Authors[@idx].IsNhls" value="true" @(a.IsNhls ? "checked" : null) title="NHLS staff" />
+                                                <label class="form-check-label small">NHLS</label>
+                                            </div>
+                                            <div class="form-check form-check-inline m-0">
+                                                <input type="hidden" name="Authors[@idx].IsCorresponding" value="false" />
+                                                <input class="form-check-input" type="checkbox" name="Authors[@idx].IsCorresponding" value="true" @(a.IsCorresponding ? "checked" : null) title="Corresponding author" />
+                                                <label class="form-check-label small">Corr.</label>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-author" title="Remove">&times;</button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                            @Html.ValidationMessage("Authors", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <label for="NhlsAffiliationWording" class="form-label">
+                                NHLS affiliation wording <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="NhlsAffiliationWording" name="NhlsAffiliationWording" rows="3" class="form-control" placeholder="Enter exact NHLS affiliation wording as it will appear in article...">@newApplication.NhlsAffiliationWording</textarea>
+                            @Html.ValidationMessage("NhlsAffiliationWording", new { @class = "text-danger small" })
+                        </div>
+                    </div>
+
+                    <!-- SECTION C: JOURNAL AND PUBLISHER -->
+                    <div class="form-section-divider">
+                        <i class="bi bi-book me-2"></i> Section C. Journal and Publisher
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <label for="JournalName" class="form-label">
+                                Journal name <span class="text-danger">*</span>
+                            </label>
+                            <input id="JournalName" name="JournalName" value="@newApplication.JournalName" class="form-control" placeholder="Enter or select journal name..." />
+                            @Html.ValidationMessage("JournalName", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="PublisherName" class="form-label">
+                                Publisher <span class="text-danger">*</span>
+                            </label>
+                            <input id="PublisherName" name="PublisherName" value="@newApplication.PublisherName" class="form-control" placeholder="Enter or select publisher..." />
+                            @Html.ValidationMessage("PublisherName", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="IssnOrEissn" class="form-label">ISSN / eISSN</label>
+                                <span class="badge-soft-blue">Recommended</span>
+                            </div>
+                            <input id="IssnOrEissn" name="IssnOrEissn" value="@newApplication.IssnOrEissn" class="form-control" placeholder="0000-0000" maxlength="21" />
+                            @Html.ValidationMessage("IssnOrEissn", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="JournalWebsite" class="form-label">
+                                Journal website <span class="text-danger">*</span>
+                            </label>
+                            <input id="JournalWebsite" name="JournalWebsite" value="@newApplication.JournalWebsite" type="url" class="form-control" placeholder="https://..." />
+                            @Html.ValidationMessage("JournalWebsite", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="OpenAccessModel" class="form-label">
+                                Open-access model <span class="text-danger">*</span>
+                            </label>
+                            <select id="OpenAccessModel" name="OpenAccessModel" class="form-select">
+                                <option value="">-- Select Open-Access Model --</option>
+                                @if (newApplication.OpenAccessModels != null)
+                                {
+                                    @foreach (var opt in newApplication.OpenAccessModels)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.OpenAccessModel, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("OpenAccessModel", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="IndexingClaims" class="form-label">Indexing Claim</label>
+                            <select id="IndexingClaims" name="IndexingClaims" class="form-select" multiple>
+                                @if (newApplication.IndexingClaimOptions != null)
+                                {
+                                    @foreach (var opt in newApplication.IndexingClaimOptions)
+                                    {
+                                        var isSelected = newApplication.IndexingClaims != null &&
+                                        newApplication.IndexingClaims.Any(x => string.Equals(x, opt.Value, StringComparison.OrdinalIgnoreCase));
+                                        <option value="@opt.Value" selected="@(isSelected ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("IndexingClaims", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="JournalScreeningOutcome" class="form-label">Journal Screening Outcome (Admin)</label>
+                            <select id="JournalScreeningOutcome" name="JournalScreeningOutcome" class="form-select">
+                                <option value="">-- Select Screening Outcome --</option>
+                                @if (newApplication.ScreeningOutcomes != null)
+                                {
+                                    @foreach (var opt in newApplication.ScreeningOutcomes)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.JournalScreeningOutcome, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("JournalScreeningOutcome", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="WaiverDiscountRequested" class="form-label">
+                                Waiver / discount requested <span class="text-danger">*</span>
+                            </label>
+                            <select id="WaiverDiscountRequested" name="WaiverDiscountRequested" class="form-select">
+                                <option value="">-- Select --</option>
+                                <option value="Yes" selected="@(string.Equals(newApplication.WaiverDiscountRequested, "Yes", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Yes</option>
+                                <option value="No" selected="@(string.Equals(newApplication.WaiverDiscountRequested, "No", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">No</option>
+                            </select>
+                            @Html.ValidationMessage("WaiverDiscountRequested", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-8">
+                            <label for="WaiverDiscountDetails" class="form-label">Waiver / Discount Details</label>
+                            <input id="WaiverDiscountDetails" name="WaiverDiscountDetails" value="@newApplication.WaiverDiscountDetails" class="form-control" placeholder="Provide waiver or discount details if applicable..." />
+                            @Html.ValidationMessage("WaiverDiscountDetails", new { @class = "text-danger small" })
+                        </div>
+                    </div>
+
+                    <!-- SECTION D: FUNDING AND FEE -->
+                    <div class="form-section-divider">
+                        <i class="bi bi-cash-coin me-2"></i> Section D. Funding and Fee
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label for="InvoiceQuotationNumber" class="form-label">Invoice / Quotation Number</label>
+                                <span class="badge-soft-amber">Conditional</span>
+                            </div>
+                            <input id="InvoiceQuotationNumber" name="InvoiceQuotationNumber" value="@newApplication.InvoiceQuotationNumber" class="form-control" placeholder="Enter invoice or quotation number..." />
+                            @Html.ValidationMessage("InvoiceQuotationNumber", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="InvoiceQuotationDate" class="form-label">
+                                Invoice / quotation date <span class="text-danger">*</span>
+                            </label>
+                            <input id="InvoiceQuotationDate" name="InvoiceQuotationDate" value="@(newApplication.InvoiceQuotationDate?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+                            @Html.ValidationMessage("InvoiceQuotationDate", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ApcAmount" class="form-label">
+                                APC amount <span class="text-danger">*</span>
+                            </label>
+                            <input id="ApcAmount" name="ApcAmount" value="@newApplication.ApcAmount" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" />
+                            @Html.ValidationMessage("ApcAmount", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="CurrencyCode" class="form-label">
+                                Currency <span class="text-danger">*</span>
+                            </label>
+                            <select id="CurrencyCode" name="CurrencyCode" class="form-select">
+                                <option value="">-- Select ISO Currency --</option>
+                                @if (newApplication.Currencies != null)
+                                {
+                                    @foreach (var opt in newApplication.Currencies)
+                                    {
+                                        <option value="@opt.Value"
+                                                selected="@(string.Equals(opt.Value, newApplication.CurrencyCode, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                            @opt.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                            @Html.ValidationMessage("CurrencyCode", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-3">
+                            <label for="VatTaxIncluded" class="form-label">VAT / Tax Included</label>
+                            <select id="VatTaxIncluded" name="VatTaxIncluded" class="form-select">
+                                <option value="">-- VAT/Tax? --</option>
+                                <option value="Yes" selected="@(string.Equals(newApplication.VatTaxIncluded, "Yes", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Yes</option>
+                                <option value="No" selected="@(string.Equals(newApplication.VatTaxIncluded, "No", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">No</option>
+                            </select>
+                            @Html.ValidationMessage("VatTaxIncluded", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-3">
+                            <label for="DiscountWaiverAmount" class="form-label">
+                                Discount / waiver amount <span class="text-danger">*</span>
+                            </label>
+                            <input id="DiscountWaiverAmount" name="DiscountWaiverAmount" value="@newApplication.DiscountWaiverAmount" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" />
+                            @Html.ValidationMessage("DiscountWaiverAmount", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="OtherConfirmedFundingAmount" class="form-label">
+                                Other confirmed funding <span class="text-danger">*</span>
+                            </label>
+                            <div class="row g-2">
+                                <div class="col-5">
+                                    <input id="OtherConfirmedFundingAmount" name="OtherConfirmedFundingAmount" value="@newApplication.OtherConfirmedFundingAmount" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" />
+                                </div>
+                                <div class="col-7">
+                                    <input id="OtherConfirmedFundingSource" name="OtherConfirmedFundingSource" value="@newApplication.OtherConfirmedFundingSource" class="form-control" placeholder="Funding source (if any)" />
+                                </div>
+                            </div>
+                            @Html.ValidationMessage("OtherConfirmedFundingAmount", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="AmountRequestedFromNhls" class="form-label">
+                                Amount requested from NHLS <span class="text-danger">*</span>
+                            </label>
+                            <input id="AmountRequestedFromNhls" name="AmountRequestedFromNhls" value="@newApplication.AmountRequestedFromNhls" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" />
+                            @Html.ValidationMessage("AmountRequestedFromNhls", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label mb-0">Exchange rate fields</label>
+                                <span class="badge-soft-amber">Conditional</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <input id="ExchangeRate" name="ExchangeRate" value="@newApplication.ExchangeRate" type="number" step="0.0001" min="0" class="form-control" placeholder="Rate" />
+                                </div>
+                                <div class="col-md-3">
+                                    <input id="ExchangeRateSource" name="ExchangeRateSource" value="@newApplication.ExchangeRateSource" class="form-control" placeholder="Source (e.g., SARB)" />
+                                </div>
+                                <div class="col-md-3">
+                                    <input id="ExchangeRateDate" name="ExchangeRateDate" value="@(newApplication.ExchangeRateDate?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+                                </div>
+                                <div class="col-md-3">
+                                    <input id="ZarEquivalent" name="ZarEquivalent" value="@newApplication.ZarEquivalent" type="number" step="0.01" min="0" class="form-control" placeholder="ZAR equivalent" />
+                                </div>
+                            </div>
+                        </div>
+
+                            <div class="col-md-6">
+                                <label for="ProposedCostCentreFund" class="form-label">Proposed Cost Centre / Fund (Admin / Finance)</label>
+                                <select id="ProposedCostCentreFund" name="ProposedCostCentreFund" class="form-select">
+                                    <option value="">-- Select Cost Centre / Fund --</option>
+                                    @if (newApplication.CostCentres != null)
+                                    {
+                                        @foreach (var opt in newApplication.CostCentres)
+                                        {
+                                            <option value="@opt.Value"
+                                                    selected="@(string.Equals(opt.Value, newApplication.ProposedCostCentreFund, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                                                @opt.Text
+                                            </option>
+                                        }
+                                    }
+                                </select>
+                                @Html.ValidationMessage("ProposedCostCentreFund", new { @class = "text-danger small" })
+                            </div>
+                    </div>
+
+                    <!-- SECTION E: DECLARATIONS -->
+                    <div class="form-section-divider">
+                        <i class="bi bi-patch-check me-2"></i> Section E. Declarations
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="AccuracyDeclaration" name="AccuracyDeclaration" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.AccuracyDeclaration ? "checked" : null)" />
+                                    <label for="AccuracyDeclaration" class="form-check-label fw-semibold">
+                                        Accuracy declaration <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("AccuracyDeclaration", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="OtherFundingDeclaration" name="OtherFundingDeclaration" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.OtherFundingDeclaration ? "checked" : null)" />
+                                    <label for="OtherFundingDeclaration" class="form-check-label fw-semibold">
+                                        Other funding declaration <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("OtherFundingDeclaration", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="NoDuplicateClaimDeclaration" name="NoDuplicateClaimDeclaration" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.NoDuplicateClaimDeclaration ? "checked" : null)" />
+                                    <label for="NoDuplicateClaimDeclaration" class="form-check-label fw-semibold">
+                                        No duplicate claim declaration <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("NoDuplicateClaimDeclaration", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="PublicationEthicsDeclaration" name="PublicationEthicsDeclaration" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.PublicationEthicsDeclaration ? "checked" : null)" />
+                                    <label for="PublicationEthicsDeclaration" class="form-check-label fw-semibold">
+                                        Publication ethics declaration <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("PublicationEthicsDeclaration", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="PopiaConsentDeclaration" name="PopiaConsentDeclaration" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.PopiaConsentDeclaration ? "checked" : null)" />
+                                    <label for="PopiaConsentDeclaration" class="form-check-label fw-semibold">
+                                        Consent / POPIA notice acknowledgement <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("PopiaConsentDeclaration", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="ConflictOfInterest" class="form-label">
+                                Conflict of interest <span class="text-danger">*</span>
+                            </label>
+                            <select id="ConflictOfInterest" name="ConflictOfInterest" class="form-select">
+                                <option value="">-- Select --</option>
+                                <option value="No" selected="@(newApplication.ConflictOfInterest == "No" ? "selected" : null)">No conflict of interest</option>
+                                <option value="Yes" selected="@(newApplication.ConflictOfInterest == "Yes" ? "selected" : null)">Yes — Conflict disclosed below</option>
+                            </select>
+                            @Html.ValidationMessage("ConflictOfInterest", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-8">
+                            <label for="ConflictOfInterestDetails" class="form-label">Conflict of Interest Details</label>
+                            <input id="ConflictOfInterestDetails" name="ConflictOfInterestDetails" value="@newApplication.ConflictOfInterestDetails" class="form-control" placeholder="Provide details if conflict of interest is declared..." />
+                            @Html.ValidationMessage("ConflictOfInterestDetails", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ElectronicSignatureName" class="form-label">
+                                Electronic signature (Name) <span class="text-danger">*</span>
+                            </label>
+                            <input id="ElectronicSignatureName" name="ElectronicSignatureName" value="@newApplication.ElectronicSignatureName" class="form-control" placeholder="Type full name as electronic signature..." />
+                            @Html.ValidationMessage("ElectronicSignatureName", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ElectronicSignatureDate" class="form-label">
+                                Electronic signature (Date) <span class="text-danger">*</span>
+                            </label>
+                            <input id="ElectronicSignatureDate" name="ElectronicSignatureDate" value="@(newApplication.ElectronicSignatureDate?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+                            @Html.ValidationMessage("ElectronicSignatureDate", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="declaration-box">
+                                <div class="form-check">
+                                    <input id="ElectronicSignatureAffirmation" name="ElectronicSignatureAffirmation" value="true" class="form-check-input" type="checkbox" checked="@(newApplication.ElectronicSignatureAffirmation ? "checked" : null)" />
+                                    <label for="ElectronicSignatureAffirmation" class="form-check-label fw-semibold">
+                                        Electronic signature affirmation <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                @Html.ValidationMessage("ElectronicSignatureAffirmation", new { @class = "text-danger small d-block ms-4" })
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECTION F: ATTACHMENTS & SAVED DOCUMENTS -->
+                    <div class="form-section-divider">
+                        <i class="bi bi-paperclip me-2"></i> Section F. Attachments
+                    </div>
+
+                    @if (savedDocs.Count > 0)
+                    {
+                        <div class="alert alert-light border rounded-3 mb-4">
+                            <div class="fw-semibold mb-2"><i class="bi bi-files me-1"></i>Saved Documents on File</div>
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach (var doc in savedDocs)
+                                {
+                                    <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
+                                        <span>
+                                            <strong>@doc.FileName</strong>
+                                            @if (doc.UploadedAt.HasValue)
+                                            {
+                                                <span class="text-muted ms-2">(@doc.UploadedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</span>
+                                            }
+                                        </span>
+                                        <a href="@Url.Action("DownloadDocument", "Home", new { versionId = doc.VersionId })"
+                                           class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-download me-1"></i>Download
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <label for="ProofOfAcceptanceFile" class="form-label">Proof of Acceptance (PDF / Email Export)</label>
+                            <input id="ProofOfAcceptanceFile" name="ProofOfAcceptanceFile" type="file" accept=".pdf,.eml,.msg,.png,.jpg,.jpeg" class="form-control" />
+                            @if (GetSavedDocLink(1) is string f1)
+                            {
+                                <div class="field-note text-success">Current file: @f1</div>
+                            }
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="PublisherInvoiceQuotationFile" class="form-label">
+                                Publisher Invoice / Quotation (PDF) <span class="text-danger">*</span>
+                            </label>
+                            <input id="PublisherInvoiceQuotationFile" name="PublisherInvoiceQuotationFile" type="file" accept=".pdf" class="form-control" />
+                            @if (GetSavedDocLink(2) is string f2)
+                            {
+                                <div class="field-note text-success">Current file: @f2</div>
+                            }
+                            @Html.ValidationMessage("PublisherInvoiceQuotationFile", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ManuscriptFile" class="form-label">
+                                Manuscript or Accepted Version (PDF / DOCX) <span class="text-danger">*</span>
+                            </label>
+                            <input id="ManuscriptFile" name="ManuscriptFile" type="file" accept=".pdf,.doc,.docx" class="form-control" />
+                            @if (GetSavedDocLink(3) is string f3)
+                            {
+                                <div class="field-note text-success">Current file: @f3</div>
+                            }
+                            @Html.ValidationMessage("ManuscriptFile", new { @class = "text-danger small" })
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="JournalEvidenceFile" class="form-label">Journal Evidence (PDF / URL)</label>
+                            <input id="JournalEvidenceFile" name="JournalEvidenceFile" type="file" accept=".pdf,.png,.jpg,.jpeg" class="form-control" />
+                            @if (GetSavedDocLink(4) is string f4)
+                            {
+                                <div class="field-note text-success">Current file: @f4</div>
+                            }
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="JournalEvidenceUrl" class="form-label">Journal Evidence URL</label>
+                            <input id="JournalEvidenceUrl" name="JournalEvidenceUrl" value="@newApplication.JournalEvidenceUrl" type="url" class="form-control" placeholder="https://..." />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="HodEndorsementFile" class="form-label">HOD Endorsement (Portal Action / Document)</label>
+                            <input id="HodEndorsementFile" name="HodEndorsementFile" type="file" accept=".pdf,.doc,.docx" class="form-control" />
+                            @if (GetSavedDocLink(5) is string f5)
+                            {
+                                <div class="field-note text-success">Current file: @f5</div>
+                            }
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="OtherFundingWaiverEvidenceFile" class="form-label">Other Funding / Waiver Evidence (PDF / Email Export)</label>
+                            <input id="OtherFundingWaiverEvidenceFile" name="OtherFundingWaiverEvidenceFile" type="file" accept=".pdf,.eml,.msg" class="form-control" />
+                            @if (GetSavedDocLink(6) is string f6)
+                            {
+                                <div class="field-note text-success">Current file: @f6</div>
+                            }
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="AdditionalSupportingDocumentFile" class="form-label">Additional Supporting Document (Optional)</label>
+                            <input id="AdditionalSupportingDocumentFile" name="AdditionalSupportingDocumentFile" type="file" accept=".pdf,.doc,.docx,.xlsx,.csv" class="form-control" />
+                            @if (GetSavedDocLink(7) is string f7)
+                            {
+                                <div class="field-note text-success">Current file: @f7</div>
+                            }
+                        </div>
+                    </div>
+
+                    <hr class="my-4 text-muted opacity-25" />
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="text-muted small"><span class="text-danger">*</span> Indicates required fields</span>
+                        <div class="d-flex gap-2">
+                            <a href="@Url.Action("Index", "Home")" class="btn btn-light border rounded-3 px-3">New / Reset</a>
+                            <button type="submit" id="btnSaveApplication" class="btn btn-nhls shadow-sm px-4">
+                                <i class="bi bi-check2-circle me-1"></i> Save Application
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- CREATIVE SAVE LOADER OVERLAY -->
+    <div id="saveApplicationLoader" class="save-loader-backdrop" aria-hidden="true">
+        <div class="save-loader-card">
+            <div class="save-orbit-spinner" role="status" aria-label="Saving application">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+            </div>
+            <div id="saveLoaderTitle" class="save-loader-title">Please wait, saving...</div>
+            <div id="saveLoaderSubtitle" class="save-loader-subtitle">
+                Please wait, saving Sections A–F and securing your files...
+            </div>
+            <div class="save-loader-pills">
+                <span class="save-pill active">Profile &amp; Article</span>
+                <span class="save-pill">Journal &amp; Fee</span>
+                <span class="save-pill">Documents</span>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .save-loader-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2050;
+            background: rgba(18, 28, 18, 0.58);
+            backdrop-filter: blur(7px);
+            -webkit-backdrop-filter: blur(7px);
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            opacity: 0;
+            transition: opacity 0.22s ease;
+        }
+
+            .save-loader-backdrop.is-visible {
+                display: flex;
+                opacity: 1;
+            }
+
+        .save-loader-card {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(116, 178, 52, 0.35);
+            border-radius: 22px;
+            padding: 2.25rem 2.5rem;
+            max-width: 430px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+            transform: translateY(10px) scale(0.98);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .save-loader-backdrop.is-visible .save-loader-card {
+            transform: translateY(0) scale(1);
+        }
+
+        .save-orbit-spinner {
+            position: relative;
+            width: 78px;
+            height: 78px;
+            margin: 0 auto 1.35rem;
+            animation: orbitSpin 2.4s linear infinite;
+        }
+
+            .save-orbit-spinner span {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 12px;
+                height: 12px;
+                margin: -6px 0 0 -6px;
+                border-radius: 50%;
+                background: #74b234;
+                box-shadow: 0 0 10px rgba(116, 178, 52, 0.45);
+                animation: dotPulse 1.2s ease-in-out infinite;
+            }
+
+                .save-orbit-spinner span:nth-child(1) {
+                    transform: rotate(0deg) translate(31px);
+                    animation-delay: 0s;
+                }
+
+                .save-orbit-spinner span:nth-child(2) {
+                    transform: rotate(45deg) translate(31px);
+                    animation-delay: -0.15s;
+                    background: #5ea024;
+                }
+
+                .save-orbit-spinner span:nth-child(3) {
+                    transform: rotate(90deg) translate(31px);
+                    animation-delay: -0.3s;
+                    background: #1b4d1b;
+                }
+
+                .save-orbit-spinner span:nth-child(4) {
+                    transform: rotate(135deg) translate(31px);
+                    animation-delay: -0.45s;
+                    background: #5ea024;
+                }
+
+                .save-orbit-spinner span:nth-child(5) {
+                    transform: rotate(180deg) translate(31px);
+                    animation-delay: -0.6s;
+                }
+
+                .save-orbit-spinner span:nth-child(6) {
+                    transform: rotate(225deg) translate(31px);
+                    animation-delay: -0.75s;
+                    background: #5ea024;
+                }
+
+                .save-orbit-spinner span:nth-child(7) {
+                    transform: rotate(270deg) translate(31px);
+                    animation-delay: -0.9s;
+                    background: #1b4d1b;
+                }
+
+                .save-orbit-spinner span:nth-child(8) {
+                    transform: rotate(315deg) translate(31px);
+                    animation-delay: -1.05s;
+                    background: #8cc63f;
+                }
+
+        @@keyframes orbitSpin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @@keyframes dotPulse {
+            0%, 100% {
+                scale: 0.75;
+                opacity: 0.55;
+            }
+
+            50% {
+                scale: 1.2;
+                opacity: 1;
+            }
+        }
+
+        .save-loader-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #1b4d1b;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.35rem;
+        }
+
+        .save-loader-subtitle {
+            font-size: 0.9rem;
+            color: #526052;
+            min-height: 2.6rem;
+            transition: opacity 0.2s ease;
+        }
+
+        .save-loader-pills {
+            display: flex;
+            justify-content: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .save-pill {
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            background: #eef4e8;
+            color: #4b634b;
+            border: 1px solid #d5e4c7;
+            transition: all 0.25s ease;
+        }
+
+            .save-pill.active {
+                background: #1b4d1b;
+                color: #ffffff;
+                border-color: #1b4d1b;
+            }
+    </style>
+
+    <script>
+        (function () {
+            const toggleBtn = document.getElementById('btnToggleCreateApplication');
+            const formSection = document.getElementById('createApplicationSection');
+            const savedPanel = document.getElementById('savedApplicationsPanel');
+
+            if (toggleBtn && formSection) {
+                toggleBtn.addEventListener('click', function () {
+                    const isHidden = formSection.style.display === 'none';
+                    formSection.style.display = isHidden ? 'block' : 'none';
+                    if (savedPanel) {
+                        savedPanel.style.display = isHidden ? 'none' : 'block';
+                    }
+                    if (isHidden) {
+                        formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            }
+
+            const authorsContainer = document.getElementById('authorsRowsContainer');
+            const addAuthorBtn = document.getElementById('btnAddAuthorRow');
+
+            function reindexAuthors() {
+                if (!authorsContainer) return;
+                authorsContainer.querySelectorAll('.author-row').forEach((row, idx) => {
+                    row.querySelectorAll('input[name^="Authors["]').forEach(input => {
+                        input.name = input.name.replace(/Authors\[\d+\]/, `Authors[${idx}]`);
+                    });
+                });
+            }
+
+            if (authorsContainer && addAuthorBtn) {
+                addAuthorBtn.addEventListener('click', function () {
+                    const idx = authorsContainer.querySelectorAll('.author-row').length;
+                    const row = document.createElement('div');
+                    row.className = 'row g-2 align-items-center border rounded-3 p-2 bg-light author-row';
+                    row.innerHTML = `
+                        <div class="col-md-3"><input name="Authors[${idx}].FullName" class="form-control form-control-sm" placeholder="Full name *" required /></div>
+                        <div class="col-md-3"><input name="Authors[${idx}].Affiliation" class="form-control form-control-sm" placeholder="Affiliation / Institution" /></div>
+                        <div class="col-md-2"><input name="Authors[${idx}].Email" type="email" class="form-control form-control-sm" placeholder="Email" /></div>
+                        <div class="col-md-2"><input name="Authors[${idx}].Contribution" class="form-control form-control-sm" placeholder="Contribution" /></div>
+                        <div class="col-md-2 d-flex align-items-center justify-content-between gap-1">
+                            <div class="form-check form-check-inline m-0">
+                                <input type="hidden" name="Authors[${idx}].IsNhls" value="false" />
+                                <input class="form-check-input" type="checkbox" name="Authors[${idx}].IsNhls" value="true" />
+                                <label class="form-check-label small">NHLS</label>
+                            </div>
+                            <div class="form-check form-check-inline m-0">
+                                <input type="hidden" name="Authors[${idx}].IsCorresponding" value="false" />
+                                <input class="form-check-input" type="checkbox" name="Authors[${idx}].IsCorresponding" value="true" />
+                                <label class="form-check-label small">Corr.</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-author" title="Remove">&times;</button>
+                        </div>`;
+                    authorsContainer.appendChild(row);
+                });
+
+                authorsContainer.addEventListener('click', function (e) {
+                    const btn = e.target.closest('.btn-remove-author');
+                    if (!btn) return;
+                    const rows = authorsContainer.querySelectorAll('.author-row');
+                    if (rows.length <= 1) return;
+                    btn.closest('.author-row').remove();
+                    reindexAuthors();
+                });
+            }
+
+            const fundingForm = document.getElementById('publicationFundingForm');
+            const saveLoader = document.getElementById('saveApplicationLoader');
+            const loaderSubtitle = document.getElementById('saveLoaderSubtitle');
+            const saveBtn = document.getElementById('btnSaveApplication');
+            const pills = saveLoader ? Array.from(saveLoader.querySelectorAll('.save-pill')) : [];
+
+            const creativeMessages = [
+                'Please wait, saving your manuscript & authorship trail...',
+                'Please wait, syncing journal details, APC & declarations...',
+                'Please wait, uploading attachments & committing your record...'
+            ];
+
+            let messageTimer = null;
+
+            function hideSaveLoader() {
+                if (messageTimer) {
+                    clearInterval(messageTimer);
+                    messageTimer = null;
+                }
+                if (saveLoader) {
+                    saveLoader.classList.remove('is-visible');
+                    saveLoader.setAttribute('aria-hidden', 'true');
+                }
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                }
+            }
+
+            if (fundingForm && saveLoader) {
+                fundingForm.addEventListener('submit', function () {
+                    if (window.jQuery && typeof window.jQuery(fundingForm).valid === 'function') {
+                        if (!window.jQuery(fundingForm).valid()) {
+                            return;
+                        }
+                    }
+
+                    let step = 0;
+                    if (loaderSubtitle) {
+                        loaderSubtitle.textContent = creativeMessages[0];
+                    }
+                    pills.forEach((p, idx) => p.classList.toggle('active', idx === 0));
+
+                    saveLoader.classList.add('is-visible');
+                    saveLoader.setAttribute('aria-hidden', 'false');
+
+                    if (saveBtn) {
+                        saveBtn.disabled = true;
+                    }
+
+                    messageTimer = setInterval(function () {
+                        step = (step + 1) % creativeMessages.length;
+                        if (loaderSubtitle) {
+                            loaderSubtitle.style.opacity = '0.35';
+                            setTimeout(function () {
+                                loaderSubtitle.textContent = creativeMessages[step];
+                                loaderSubtitle.style.opacity = '1';
+                            }, 120);
+                        }
+                        pills.forEach((p, idx) => p.classList.toggle('active', idx === step));
+                    }, 1400);
+                });
+            }
+
+            window.addEventListener('pageshow', hideSaveLoader);
+
+            if (typeof Swal === 'undefined') {
+                return;
+            }
+
+            const errorToast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 5000,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            });
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                    <text>
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Saved',
+                        text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["SuccessMessage"]?.ToString())),
+                        confirmButtonColor: '#1B4D1B'
+                    });
+                    </text>
+            }
+
+            @if (ViewBag.ErrorToastMessage != null)
+            {
+                    <text>
+                    errorToast.fire({
+                        icon: 'error',
+                        title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewBag.ErrorToastMessage?.ToString()))
+                    });
+                    </text>
+            }
+            else if (!ViewData.ModelState.IsValid)
+            {
+                    var firstError = ViewData.ModelState.Values
+                                    .SelectMany(v => v.Errors)
+                                    .Select(e => e.ErrorMessage)
+                                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                                    ?? "Please check the form fields and try again.";
+                    <text>
+                    errorToast.fire({
+                        icon: 'error',
+                        title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(firstError))
+                    });
+                    </text>
+            }
+        })();
+    </script>
+}
+else
+{
+    <div class="soft-container-card p-4">
         <span class="verify-step-pill">Publication fee funding</span>
         <h1 class="h4 fw-bold mt-2 mb-2">Sign in to continue</h1>
         <p class="text-muted mb-3">Staff verify with their employee number. Administrators use Microsoft 365.</p>
         <a class="btn btn-nhls" href="/Account">Verify employee</a>
-    }
-</div>
+    </div>
+}
